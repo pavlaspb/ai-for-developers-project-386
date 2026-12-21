@@ -5,6 +5,7 @@
 - Для разработки открой два терминала. В первом выполни `mise run dev:backend`, во втором — `mise run dev:frontend`. Открой адрес, который напечатает Vite.
 - `mise run lint` проверяет код, `mise run test` запускает JUnit и Vitest. Перед отправкой изменений выполни `mise run check`. Эту же команду запускает CI.
 - Используй Conventional Commits (`тип(область): описание`). Область необязательна. Пример — `test(backend): check health endpoint`.
+- В конце заголовка каждого коммита реализации указывай номер соответствующего тикета GitHub в скобках. Пример — `feat(booking): запись на свободный слот (#12)`.
 - Сохраняй файл Хекслета `.github/workflows/hexlet-check.yml` без изменений.
 
 ## Agent skills
