@@ -73,16 +73,31 @@
 
 ## Установка
 
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+Установите [mise](https://mise.jdx.dev/getting-started.html) (на macOS — `brew install mise`). После клонирования просмотрите `mise.toml` перед выполнением `mise trust`.
 
 ```bash
 git clone https://github.com/pavlaspb/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
+mise trust
+mise install
+mise run check
 ```
+
+## Проверки
+
+Запускайте `mise run check` из корня проекта. Версии Java и Node.js заданы в `mise.toml`, Maven — в Maven Wrapper, зависимости фронтенда — в `frontend/package-lock.json`. При первом запуске потребуется интернет.
+
+| Команда | Что проверяет |
+| --- | --- |
+| `mise run check` | Полная пересборка бэкенда с Error Prone, JUnit и упаковкой JAR, а также Oxlint, проверка типов TypeScript и сборка Vite. |
+| `mise run lint` | Error Prone при компиляции Java и Oxlint для фронтенда. По отдельности доступны `mise run lint:backend` и `mise run lint:frontend`. |
+| `mise run test` | Тесты JUnit, включая HTTP-запрос к `/actuator/health` на случайном порту. Запускать сервер вручную не требуется. |
+
+Задачи фронтенда автоматически выполняют `npm ci` при первой установке или изменении файлов зависимостей. Для полной проверки бэкенда Maven заново создаёт `backend/target/`, чтобы Error Prone проверил и неизменённые классы.
 
 ## Использование
 
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+Из корня проекта запустите `mise run dev:backend` и `mise run dev:frontend` в двух терминалах. Откройте адрес, который выведет Vite. Страница запрашивает `/actuator/health` через прокси Vite и показывает `UP`, когда Spring Boot доступен на `127.0.0.1:8080`.
 
 ---
 

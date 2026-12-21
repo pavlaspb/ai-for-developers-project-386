@@ -1,0 +1,50 @@
+[tools]
+java = "temurin-21.0.13.1+2.0.LTS"
+node = "24.24.0"
+
+[tasks."install:frontend"]
+run = "npm --prefix frontend ci --no-audit --no-fund"
+sources = ["frontend/package.json", "frontend/package-lock.json", "mise.toml"]
+outputs = ["frontend/node_modules/.package-lock.json"]
+
+[tasks."dev:backend"]
+dir = "backend"
+run = "./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.address=127.0.0.1"
+
+[tasks."dev:frontend"]
+depends = ["install:frontend"]
+dir = "frontend"
+run = "npm run dev -- --host 127.0.0.1"
+
+[tasks."lint:backend"]
+description = "Проверить основной и тестовый Java-код через Error Prone"
+dir = "backend"
+run = "./mvnw -B -ntp test-compile"
+
+[tasks."lint:frontend"]
+depends = ["install:frontend"]
+dir = "frontend"
+run = "npm run lint -- --deny-warnings"
+
+[tasks.lint]
+depends = ["lint:backend", "lint:frontend"]
+
+[tasks.test]
+description = "Запустить тесты JUnit"
+dir = "backend"
+run = "./mvnw -B -ntp test"
+
+[tasks."check:backend"]
+description = "Заново скомпилировать весь Java-код с Error Prone, запустить JUnit и собрать JAR"
+dir = "backend"
+run = "./mvnw -B -ntp clean verify"
+
+[tasks."build:frontend"]
+description = "Проверить типы TypeScript и собрать фронтенд через Vite"
+depends = ["install:frontend"]
+dir = "frontend"
+run = "npm run build"
+
+[tasks.check]
+description = "Запустить обе проверки кода, тесты и сборку фронтенда"
+depends = ["check:backend", "lint:frontend", "build:frontend"]
