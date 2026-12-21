@@ -1,73 +1,74 @@
-import { useEffect, useState } from 'react'
 import './App.css'
 
-type Check = { status: string; time: string; healthy: boolean }
-
-async function checkHealth(signal: AbortSignal): Promise<Check> {
-  const response = await fetch('/actuator/health', { cache: 'no-store', signal })
-  const data = await response.json()
-  if (typeof data?.status !== 'string' || !data.status) {
-    throw new Error('Некорректный ответ сервера')
-  }
-
-  return {
-    status: data.status,
-    healthy: response.ok && data.status === 'UP',
-    time: new Date().toLocaleTimeString('ru-RU'),
-  }
+export default function App() {
+  return (
+    <>
+      <header>
+        <img src="/favicon.svg" width="40" height="40" alt="" />
+        Календарь звонков
+      </header>
+      {window.location.pathname === '/book' ? <MeetingTypeCatalog /> : <HomePage />}
+    </>
+  )
 }
 
-export default function App() {
-  const [attempt, setAttempt] = useState(0)
-  const [check, setCheck] = useState<Check | null>(null)
-  const [failed, setFailed] = useState(false)
-  const pending = !check && !failed
+function MeetingTypeCatalog() {
+  return (
+    <main className="catalog">
+      <title>Каталог типов встреч — Календарь звонков</title>
+      <img src="/favicon.svg" width="64" height="64" alt="" />
+      <h1>Каталог типов встреч</h1>
+      <p>Скоро здесь можно будет выбрать встречу</p>
+      <a className="action" href="/">На главную</a>
+    </main>
+  )
+}
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)])
-    checkHealth(signal)
-      .then(result => {
-        if (!controller.signal.aborted) setCheck(result)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true)
-      })
-    return () => controller.abort()
-  }, [attempt])
-
-  function refresh() {
-    setCheck(null)
-    setFailed(false)
-    setAttempt(value => value + 1)
-  }
-
+function HomePage() {
   return (
     <main>
-      <header>
-        <img src="/favicon.svg" width="44" height="44" alt="" />
-        <h1>Календарь звонков</h1>
-      </header>
-      <section aria-label="Состояние сервера">
-        <div className="row" role="status">
-          <div>
-            <h2>Бэкенд</h2>
-            <p>Spring Boot</p>
-          </div>
-          <strong className={pending ? 'pending' : check?.healthy ? 'healthy' : 'error'}>
-            {check?.status ?? (failed ? 'Нет связи' : 'Проверка…')}
-          </strong>
-        </div>
-        <footer className="row">
-          <p>{check ? 'Проверено в ' + check.time : failed ? 'Нет ответа от сервера' : 'Запрос к серверу…'}</p>
-          <button type="button" disabled={pending} onClick={refresh}>
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8m0-6v6h-6" />
+      <title>Календарь звонков</title>
+      <section className="hero">
+        <div>
+          <h1>Запишитесь <br />на звонок <span>в удобное время</span></h1>
+          <p>Выберите тип встречи и свободное время. Без регистрации и лишней переписки.</p>
+          <a className="action" href="/book">
+            Записаться на звонок
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22">
+              <path d="M4 12h16m-7-7 7 7-7 7" />
             </svg>
-            Обновить
-          </button>
-        </footer>
+          </a>
+        </div>
+        <img className="illustration" src="/calendar.svg" width="560" height="450" alt="" />
+      </section>
+      <section className="steps">
+        <h2>Как это работает</h2>
+        <ol>
+          <li>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="18" height="18" rx="4" />
+              <path d="M7.5 8h.1m3.4 0h5.5m-9 4h.1m3.4 0h5.5m-9 4h.1m3.4 0h3" />
+            </svg>
+            <h3>Выберите тип встречи</h3>
+            <p>Сравните описания и длительность звонков в каталоге.</p>
+          </li>
+          <li>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9.5" />
+              <path d="M12 6.5V12l4 2.5" />
+            </svg>
+            <h3>Найдите свободное время</h3>
+            <p>Выберите день и время в своём часовом поясе.</p>
+          </li>
+          <li>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="3" y="5" width="18" height="16" rx="3" />
+              <path d="M7.5 3v4m9-4v4M3 10h18m-12 5 2 2 4-4" />
+            </svg>
+            <h3>Подтвердите запись</h3>
+            <p>Укажите имя и электронную почту, затем подтвердите запись.</p>
+          </li>
+        </ol>
       </section>
     </main>
   )

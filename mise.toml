@@ -29,10 +29,18 @@ run = "npm run lint -- --deny-warnings"
 [tasks.lint]
 depends = ["lint:backend", "lint:frontend"]
 
-[tasks.test]
+[tasks."test:backend"]
 description = "Запустить тесты JUnit"
 dir = "backend"
 run = "./mvnw -B -ntp test"
+
+[tasks."test:frontend"]
+depends = ["install:frontend"]
+dir = "frontend"
+run = "npm test"
+
+[tasks.test]
+depends = ["test:backend", "test:frontend"]
 
 [tasks."check:backend"]
 description = "Заново скомпилировать весь Java-код с Error Prone, запустить JUnit и собрать JAR"
@@ -47,4 +55,4 @@ run = "npm run build"
 
 [tasks.check]
 description = "Запустить обе проверки кода, тесты и сборку фронтенда"
-depends = ["check:backend", "lint:frontend", "build:frontend"]
+depends = ["check:backend", "lint:frontend", "test:frontend", "build:frontend"]
