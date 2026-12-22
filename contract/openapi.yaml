@@ -51,6 +51,19 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/NewBooking'
+    get:
+      operationId: listBookings
+      description: Незавершённые встречи всех типов по возрастанию начала.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerSchedule'
+      tags:
+        - Bookings
   /api/meeting-types:
     get:
       operationId: listMeetingTypes
@@ -322,6 +335,22 @@ components:
             - 30
             - 45
             - 60
+    OwnerSchedule:
+      type: object
+      required:
+        - ownerTimeZone
+        - serverNow
+        - bookings
+      properties:
+        ownerTimeZone:
+          type: string
+        serverNow:
+          type: string
+          format: date-time
+        bookings:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpcomingBooking'
     Slot:
       type: object
       required:
@@ -341,6 +370,30 @@ components:
             - AVAILABLE
             - BUSY
             - TOO_SOON
+    UpcomingBooking:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - title
+        - start
+        - end
+        - guestName
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        meetingTypeId:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        guestName:
+          type: string
     ValidationError:
       type: object
       required:

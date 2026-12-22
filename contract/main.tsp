@@ -134,3 +134,20 @@ op createBooking(@header("Idempotency-Key") idempotencyKey: Id, @body newBooking
   @statusCode status: 404;
   @body error: MeetingTypeNotFound;
 };
+
+model UpcomingBooking {
+  ...BookingConfirmation;
+  guestName: string;
+}
+
+model OwnerSchedule {
+  ownerTimeZone: string;
+  serverNow: offsetDateTime;
+  bookings: UpcomingBooking[];
+}
+
+/** Незавершённые встречи всех типов по возрастанию начала. */
+@tag("Bookings")
+@route("/api/bookings")
+@get
+op listBookings(): OwnerSchedule;
