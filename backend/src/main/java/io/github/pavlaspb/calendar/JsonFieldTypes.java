@@ -3,6 +3,7 @@ package io.github.pavlaspb.calendar;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.UUID;
 
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.stereotype.Component;
@@ -24,7 +25,21 @@ class JsonFieldTypes implements JsonMapperBuilderCustomizer {
 				.setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail));
 		builder.withCoercionConfig(BigDecimal.class, config -> config
 				.setCoercion(CoercionInputShape.String, CoercionAction.Fail));
-		builder.addModule(new SimpleModule().addDeserializer(OffsetDateTime.class, new OffsetTimestamp()));
+		builder.addModule(new SimpleModule()
+				.addDeserializer(UUID.class, new UuidText())
+				.addDeserializer(OffsetDateTime.class, new OffsetTimestamp()));
+	}
+
+	// Стандартный десериализатор Jackson принимает также UUID в Base64.
+	private static class UuidText extends ValueDeserializer<UUID> {
+		@Override
+		public UUID deserialize(JsonParser parser, DeserializationContext context) {
+			try {
+				return InputText.uuid(parser.getString());
+			} catch (IllegalArgumentException error) {
+				return context.reportInputMismatch(UUID.class, "Укажите UUID.");
+			}
+		}
 	}
 
 	// Jackson по умолчанию также принимает число секунд без смещения.

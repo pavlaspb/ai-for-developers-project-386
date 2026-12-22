@@ -174,6 +174,13 @@ class BookingApiTest {
 		return post(independent, key, body);
 	}
 
+	@ParameterizedTest
+	@CsvSource({"guestEmail,fox@!.org", "meetingTypeId,B6U+phfOTRmP0JQf8ZWpsg=="})
+	void rejectsMalformedFieldsBeforeBooking(String field, String value) {
+		var body = (ObjectNode) json.readTree(request(INTRO, AT_TEN));
+		invalid(UUID.randomUUID().toString(), body.put(field, value).toString(), field);
+	}
+
 	@Test
 	void rejectsInvalidGuestDataAndMalformedRequestsWithoutReservingKey() {
 		var key = UUID.randomUUID().toString();

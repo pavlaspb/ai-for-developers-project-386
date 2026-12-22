@@ -119,6 +119,17 @@ test('гость сверяет слот и видит подтверждени�
   expect(screen.getByRole('link', { name: /В каталог/ }).getAttribute('href')).toBe('/book')
 })
 
+test('гость видит ошибку у email с недопустимым доменом до отправки', async () => {
+  const book = vi.spyOn(BookingsApi.prototype, 'createBooking').mockReturnValue(new Promise(() => {}))
+  const form = await openBooking()
+  fireEvent.change(form.getByLabelText('Имя или псевдоним'), { target: { value: 'Лиса' } })
+  fireEvent.change(form.getByLabelText('Email'), { target: { value: 'fox@!.org' } })
+  fireEvent.click(form.getByRole('button', { name: 'Подтвердить запись' }))
+  expect(book).not.toHaveBeenCalled()
+  form.getByRole('textbox', { name: 'Email', description: /Введите email/ })
+  form.getByDisplayValue('fox@!.org')
+})
+
 test('гость исправляет ошибки полей без потери ввода, пробелы в комментарии не отправляются', async () => {
   const book = vi.spyOn(BookingsApi.prototype, 'createBooking').mockResolvedValue({
     id: crypto.randomUUID(), meetingTypeId: intro.id, title: intro.title,

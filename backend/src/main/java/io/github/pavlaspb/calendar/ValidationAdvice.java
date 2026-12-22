@@ -30,11 +30,7 @@ class ValidationAdvice {
 		binder.registerCustomEditor(UUID.class, new PropertyEditorSupport() {
 			@Override
 			public void setAsText(String value) {
-				var id = UUID.fromString(value);
-				if (!id.toString().equalsIgnoreCase(value)) {
-					throw new IllegalArgumentException("Некорректный UUID");
-				}
-				setValue(id);
+				setValue(InputText.uuid(value));
 			}
 		});
 	}

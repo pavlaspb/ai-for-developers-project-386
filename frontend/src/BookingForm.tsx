@@ -29,6 +29,14 @@ const slotErrors = new Set([
   'SLOT_BUSY', 'SLOT_STARTED', 'TOO_SOON', 'OUTSIDE_WINDOW', 'OUTSIDE_WORKING_HOURS', 'OFF_GRID',
 ])
 
+function validEmail(email: string) {
+  const [local, domain, extra] = email.split('@')
+  if (extra !== undefined || !domain?.includes('.') || [...email].length > 254) return false
+  const atom = /^[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+$/u
+  const label = /^[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?$/u
+  return local.split('.').every(part => atom.test(part)) && domain.split('.').every(part => label.test(part))
+}
+
 type Props = {
   type: MeetingType
   slot?: Slot
@@ -52,7 +60,7 @@ export default function BookingForm({ type, slot, booking, calendarReady, reason
     const comment = String(values.get('comment')).trim()
     const fields: ValidationError['fields'] = {}
     if (!guestName || [...guestName].length > 100) fields.guestName = 'Введите имя от 1 до 100 символов.'
-    if ([...guestEmail].length > 254 || !/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(guestEmail)) {
+    if (!validEmail(guestEmail)) {
       fields.guestEmail = 'Введите email до 254 символов, например fox@example.org.'
     }
     if ([...comment].length > 500) fields.comment = 'Сократите комментарий до 500 символов.'
