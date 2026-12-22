@@ -1,3 +1,4 @@
+import OwnerPage from './OwnerPage.tsx'
 import MeetingTypeCatalog from './MeetingTypeCatalog.tsx'
 import './App.css'
 
@@ -8,7 +9,8 @@ export default function App() {
         <img src="/favicon.svg" width="40" height="40" alt="" />
         Календарь звонков
       </header>
-      {window.location.pathname === '/book' ? <MeetingTypeCatalog /> : <HomePage />}
+      {window.location.pathname === '/admin' ? <OwnerPage />
+        : window.location.pathname === '/book' ? <MeetingTypeCatalog /> : <HomePage />}
     </>
   )
 }

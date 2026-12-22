@@ -20,6 +20,36 @@ paths:
                   $ref: '#/components/schemas/MeetingType'
       tags:
         - MeetingTypes
+    post:
+      operationId: createMeetingType
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeAlreadyExists'
+      tags:
+        - MeetingTypes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMeetingType'
 components:
   schemas:
     Id:
@@ -37,8 +67,10 @@ components:
           $ref: '#/components/schemas/Id'
         title:
           type: string
+          description: 1–100 символов после обрезки внешних пробелов.
         description:
           type: string
+          description: 1–500 символов после обрезки внешних пробелов.
         durationMinutes:
           type: number
           enum:
@@ -46,3 +78,51 @@ components:
             - 30
             - 45
             - 60
+    MeetingTypeAlreadyExists:
+      type: object
+      required:
+        - code
+        - fields
+      properties:
+        code:
+          type: string
+          enum:
+            - MEETING_TYPE_ALREADY_EXISTS
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+    NewMeetingType:
+      type: object
+      required:
+        - title
+        - description
+        - durationMinutes
+      properties:
+        title:
+          type: string
+          description: 1–100 символов после обрезки внешних пробелов.
+        description:
+          type: string
+          description: 1–500 символов после обрезки внешних пробелов.
+        durationMinutes:
+          type: number
+          enum:
+            - 15
+            - 30
+            - 45
+            - 60
+    ValidationError:
+      type: object
+      required:
+        - code
+        - fields
+      properties:
+        code:
+          type: string
+          enum:
+            - VALIDATION_ERROR
+        fields:
+          type: object
+          additionalProperties:
+            type: string
