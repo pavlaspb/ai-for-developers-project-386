@@ -7,6 +7,7 @@ import io.github.pavlaspb.calendar.model.BookingConfirmation;
 import io.github.pavlaspb.calendar.model.BookingConflict;
 import io.github.pavlaspb.calendar.model.InvalidSlot;
 import io.github.pavlaspb.calendar.model.NewBooking;
+import io.github.pavlaspb.calendar.model.OwnerSchedule;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -17,6 +18,11 @@ record BookingsController(CalendarStore calendar) implements BookingsApi {
 	@Override
 	public ResponseEntity<BookingConfirmation> createBooking(UUID key, NewBooking request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(calendar.book(key, request));
+	}
+
+	@Override
+	public ResponseEntity<OwnerSchedule> listBookings() {
+		return ResponseEntity.ok(calendar.schedule());
 	}
 
 	@ExceptionHandler

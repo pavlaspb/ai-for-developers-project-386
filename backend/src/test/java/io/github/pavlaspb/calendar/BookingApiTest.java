@@ -1,6 +1,7 @@
 package io.github.pavlaspb.calendar;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
@@ -18,6 +19,7 @@ import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,6 +46,34 @@ class BookingApiTest {
 	}
 
 	@Test
+	void listsUnfinishedCallsOfAllTypesInOrderWithoutContacts() {
+		assertThat(schedule().path("bookings").size()).isZero();
+		var intro = post(client, UUID.randomUUID().toString(), request(INTRO, "2027-03-05T11:00:00+01:00")).created();
+		var review = post(client, UUID.randomUUID().toString(),
+				request(REVIEW, AT_TEN).replace("}", ",\"comment\":\"Вопрос\"}")).created();
+		((MutableClock) clock).set("2027-03-05T09:59:59.999Z");
+		var result = schedule();
+		assertThat(result.path("ownerTimeZone").asString()).isEqualTo("Europe/Belgrade");
+		assertThat(result.path("serverNow").asString()).isEqualTo("2027-03-05T10:59:59.999+01:00");
+		assertThat(result.path("bookings").valueStream()).containsExactly(
+				((ObjectNode) review).put("guestName", "Лиса"),
+				((ObjectNode) intro).put("guestName", "Лиса"));
+		((MutableClock) clock).set("2027-03-05T10:00:00Z");
+		assertThat(bookingIds()).containsExactly(intro.path("id"));
+	}
+
+	private List<JsonNode> bookingIds() {
+		return schedule().path("bookings").valueStream().map(row -> row.path("id")).toList();
+	}
+
+	private JsonNode schedule() {
+		var result = client.get().uri("/api/bookings").exchange().expectStatus().isOk()
+				.expectHeader().contentType(MediaType.APPLICATION_JSON)
+				.expectBody().consumeWith(OpenApiContract::assertResponse).returnResult();
+		return json.readTree(result.getResponseBody());
+	}
+
+	@Test
 	void confirmsCalculatedIntervalAndMarksOnlyOverlappingSlotsBusy() {
 		var booking = post(client, UUID.randomUUID().toString(), request(REVIEW, AT_TEN)).created();
 		assertThat(booking.size()).isEqualTo(5);
@@ -65,12 +95,13 @@ class BookingApiTest {
 	void rejectsOverlapInEitherOrder(String time, boolean reviewFirst) {
 		var review = request(REVIEW, AT_TEN);
 		var intro = request(INTRO, "2027-03-05T" + time + ":00+01:00");
-		post(client, UUID.randomUUID().toString(), reviewFirst ? review : intro).created();
+		var winner = post(client, UUID.randomUUID().toString(), reviewFirst ? review : intro).created();
 		var before = slots();
 		var loser = post(client, UUID.randomUUID().toString(), reviewFirst ? intro : review);
 		assertThat(loser.status()).isEqualTo(409);
 		assertThat(loser.body().path("code").asString()).isEqualTo("SLOT_BUSY");
 		assertThat(slots()).isEqualTo(before);
+		assertThat(bookingIds()).containsExactly(winner.path("id"));
 	}
 
 	@Test
@@ -81,6 +112,7 @@ class BookingApiTest {
 		assertThat(intro.path("start")).isEqualTo(review.path("end"));
 		assertThat(intro.path("end").asString()).isEqualTo("2027-03-05T11:30:00+01:00");
 		assertThat(busyCount()).isEqualTo(7);
+		assertThat(bookingIds()).containsExactly(review.path("id"), intro.path("id"));
 	}
 
 	private long busyCount() {
@@ -100,10 +132,12 @@ class BookingApiTest {
 			assertThat(new int[]{a.status(), b.status()}).containsExactlyInAnyOrder(201, expectedSecondStatus);
 			if (expectedSecondStatus == 201) {
 				assertThat(a.created().path("id")).isNotEqualTo(b.created().path("id"));
+				assertThat(bookingIds()).containsExactly(a.created().path("id"), b.created().path("id"));
 				assertThat(busyCount()).isEqualTo(7);
 			} else {
 				var loser = a.status() == 409 ? a : b;
 				var winner = a.status() == 201 ? a : b;
+				assertThat(bookingIds()).containsExactly(winner.created().path("id"));
 				assertThat(loser.body().path("code").asString()).isEqualTo("SLOT_BUSY");
 				assertThat(busyCount()).isEqualTo(winner.created().path("meetingTypeId").asString().equals(REVIEW) ? 5 : 3);
 			}
@@ -143,6 +177,7 @@ class BookingApiTest {
 			assertThat(response.body().path("fields").path(field).asString("")).isNotBlank();
 		}
 		assertThat(busyCount()).isZero();
+		assertThat(bookingIds()).isEmpty();
 	}
 
 	@Test
@@ -164,11 +199,13 @@ class BookingApiTest {
 
 	private void refuse(String key, String body, int status, String code) {
 		var before = slots();
+		var ids = bookingIds();
 		var response = post(client, key, body);
 		assertThat(response.status()).as("%s", response.body()).isEqualTo(status);
 		assertThat(response.body().path("code").asString()).isEqualTo(code);
 		assertThat(response.body().path("message").asString()).isNotBlank();
 		assertThat(slots()).isEqualTo(before);
+		assertThat(bookingIds()).isEqualTo(ids);
 	}
 
 	@Test

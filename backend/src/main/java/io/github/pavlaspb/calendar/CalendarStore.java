@@ -17,6 +17,8 @@ import io.github.pavlaspb.calendar.model.BookingConflict;
 import io.github.pavlaspb.calendar.model.BookingWindow;
 import io.github.pavlaspb.calendar.model.MeetingType;
 import io.github.pavlaspb.calendar.model.NewBooking;
+import io.github.pavlaspb.calendar.model.OwnerSchedule;
+import io.github.pavlaspb.calendar.model.UpcomingBooking;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -24,6 +26,11 @@ class CalendarStore {
 	private final List<MeetingType> types = new ArrayList<>();
 
 	private record Booking(NewBooking request, BookingConfirmation confirmation) {
+		UpcomingBooking summary() {
+			return new UpcomingBooking(confirmation.id(), confirmation.meetingTypeId(), confirmation.title(),
+					confirmation.start(), confirmation.end(), request.guestName());
+		}
+
 		CalendarRules.Interval interval() {
 			return new CalendarRules.Interval(confirmation.start().toInstant(), confirmation.end().toInstant());
 		}
@@ -73,6 +80,13 @@ class CalendarStore {
 				.sorted(Comparator.comparing((MeetingType type) -> type.durationMinutes().getValue())
 						.thenComparing(MeetingType::title, titles))
 				.toList();
+	}
+
+	synchronized OwnerSchedule schedule() {
+		var serverNow = now().atZone(CalendarRules.OWNER_ZONE).toOffsetDateTime();
+		var upcoming = bookings.values().stream().map(Booking::summary)
+				.sorted(Comparator.comparing(UpcomingBooking::start)).toList();
+		return new OwnerSchedule(CalendarRules.OWNER_ZONE.getId(), serverNow, upcoming);
 	}
 
 	synchronized BookingConfirmation book(UUID key, NewBooking input) {
