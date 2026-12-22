@@ -3,7 +3,9 @@
 
 [![hexlet-check](https://github.com/pavlaspb/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/pavlaspb/ai-for-developers-project-386/actions)
 
-Разработайте совместно с ИИ сервис для бронирования календаря
+[Открыть календарь](https://pavlaspb-call-calendar.onrender.com/) · [Каталог типов встреч](https://pavlaspb-call-calendar.onrender.com/book) · [Страница владельца](https://pavlaspb-call-calendar.onrender.com/admin)
+
+Если каталог пуст, на странице владельца откройте «Типы встреч» и создайте первый тип. Для записи используйте вымышленные данные. [Как хранятся данные и как запустить сервис](#деплой-на-render-free).
 
 Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
 Как это должно работать: https://files.hexlet.app/a/2ipc5m
