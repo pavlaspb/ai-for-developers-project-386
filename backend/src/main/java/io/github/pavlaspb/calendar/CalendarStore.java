@@ -50,4 +50,24 @@ class CalendarStore {
 	synchronized void addBooking(CalendarRules.Interval booking) {
 		bookings.add(booking);
 	}
+
+	synchronized MeetingType createMeetingType(String title, String description, MeetingType.DurationMinutesEnum duration) {
+		if (types.stream().anyMatch(type -> type.title().equalsIgnoreCase(title) && type.durationMinutes() == duration)) {
+			throw new DuplicateMeetingTypeException();
+		}
+		var type = new MeetingType(nextId(), title, description, duration);
+		types.add(type);
+		return type;
+	}
+
+	private UUID nextId() {
+		while (true) {
+			UUID id = UUID.randomUUID();
+			if (types.stream().noneMatch(type -> type.id().equals(id))) {
+				return id;
+			}
+		}
+	}
+
+	static class DuplicateMeetingTypeException extends RuntimeException {}
 }

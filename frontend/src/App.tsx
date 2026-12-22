@@ -1,4 +1,5 @@
 import GuestCalendar from './GuestCalendar'
+import OwnerPage from './OwnerPage.tsx'
 import MeetingTypeCatalog from './MeetingTypeCatalog.tsx'
 import './App.css'
 
@@ -11,6 +12,7 @@ export default function App() {
         Календарь звонков
       </header>
       {booking ? <GuestCalendar id={booking[1]} />
+        : window.location.pathname === '/admin' ? <OwnerPage />
         : window.location.pathname === '/book' ? <MeetingTypeCatalog /> : <HomePage />}
     </>
   )
