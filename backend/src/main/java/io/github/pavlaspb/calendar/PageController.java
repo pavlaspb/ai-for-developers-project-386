@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
 class PageController {
-	@GetMapping("/book")
+	@GetMapping({"/book", "/book/{id}"})
 	String catalog() {
 		return "forward:/index.html";
 	}

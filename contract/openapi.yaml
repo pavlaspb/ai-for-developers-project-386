@@ -4,6 +4,7 @@ info:
   version: 0.0.0
 tags:
   - name: MeetingTypes
+  - name: GuestCalendar
 paths:
   /api/meeting-types:
     get:
@@ -20,8 +21,88 @@ paths:
                   $ref: '#/components/schemas/MeetingType'
       tags:
         - MeetingTypes
+  /api/meeting-types/{id}:
+    get:
+      operationId: getMeetingType
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeNotFound'
+      tags:
+        - GuestCalendar
+  /api/meeting-types/{id}/slots:
+    get:
+      operationId: listSlots
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingWindow'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeNotFound'
+      tags:
+        - GuestCalendar
 components:
   schemas:
+    BookingWindow:
+      type: object
+      required:
+        - ownerTimeZone
+        - windowStart
+        - windowEnd
+        - slots
+      properties:
+        ownerTimeZone:
+          type: string
+        windowStart:
+          type: string
+          format: date-time
+        windowEnd:
+          type: string
+          format: date-time
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
     Id:
       type: string
       format: uuid
@@ -46,3 +127,48 @@ components:
             - 30
             - 45
             - 60
+    MeetingTypeNotFound:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - MEETING_TYPE_NOT_FOUND
+        message:
+          type: string
+    Slot:
+      type: object
+      required:
+        - start
+        - end
+        - status
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+            - AVAILABLE
+            - BUSY
+            - TOO_SOON
+    ValidationError:
+      type: object
+      required:
+        - code
+        - fields
+      properties:
+        code:
+          type: string
+          enum:
+            - VALIDATION_ERROR
+        fields:
+          type: object
+          additionalProperties:
+            type: string

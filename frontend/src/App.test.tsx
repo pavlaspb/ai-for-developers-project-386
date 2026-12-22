@@ -57,6 +57,8 @@ test('карточка показывает полное название, оп�
   await screen.findByRole('heading', { name: 'Разбор' })
   screen.getByText('Обсудим проект и наметим следующие шаги.')
   screen.getByText('60 минут')
+  expect(screen.getByRole('link', { name: /Выбрать время/ }).getAttribute('href'))
+    .toBe('/book/17d7eb37-b142-475b-a925-3d59c9a9ebdc')
 })
 
 test('при сбое гость отличает ошибку от пустого каталога и повторяет загрузку', async () => {

@@ -1,0 +1,147 @@
+import { useEffect, useState } from 'react'
+import { ResponseError, type BookingWindow, type MeetingType, type Slot } from '../.generated/sdk'
+import { guestCalendarApi } from './api'
+import './GuestCalendar.css'
+
+const fullDate = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', year: 'numeric' })
+const weekday = new Intl.DateTimeFormat('ru', { weekday: 'short' })
+const month = new Intl.DateTimeFormat('ru', { month: 'short' })
+const time = new Intl.DateTimeFormat('ru', { hour: '2-digit', minute: '2-digit' })
+
+function localDay(date: Date) {
+  return new Date(date).setHours(0, 0, 0, 0)
+}
+
+function groupByDay(calendar: BookingWindow) {
+  const days = new Map<number, Slot[]>()
+  const cursor = new Date(localDay(calendar.windowStart))
+  while (cursor < calendar.windowEnd) {
+    days.set(cursor.getTime(), [])
+    cursor.setDate(cursor.getDate() + 1)
+  }
+  for (const slot of calendar.slots) days.get(localDay(slot.start))?.push(slot)
+  return days
+}
+
+type Calendar = {
+  type: MeetingType
+  hasAvailable: boolean
+  days: Map<number, Slot[]>
+}
+
+export default function GuestCalendar({ id }: { id: string }) {
+  const [calendar, setCalendar] = useState<Calendar>()
+  const [day, setDay] = useState<number>()
+  const [selected, setSelected] = useState<Slot>()
+
+  const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
+  const [revision, setRevision] = useState(0)
+  function refresh() {
+    setStatus('loading')
+    setRevision(value => value + 1)
+  }
+
+  useEffect(() => {
+    function onReturn() {
+      if (document.visibilityState === 'visible') refresh()
+    }
+    document.addEventListener('visibilitychange', onReturn)
+    return () => document.removeEventListener('visibilitychange', onReturn)
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    Promise.all([
+      guestCalendarApi.getMeetingType({ id }, { signal }),
+      guestCalendarApi.listSlots({ id }, { signal }),
+    ]).then(([type, result]) => {
+      if (signal.aborted) return
+      const first = result.slots.find(slot => slot.status === 'AVAILABLE')
+      const days = groupByDay(result)
+      setStatus('ready')
+      setCalendar({ type, days, hasAvailable: !!first })
+      const initial = first ?? result.slots[0]
+      setDay(current => current !== undefined && days.get(current)?.length
+        ? current : initial && localDay(initial.start))
+      setSelected(current => result.slots.find(slot =>
+        slot.status === 'AVAILABLE' && current?.start.getTime() === slot.start.getTime()))
+    }, (error: unknown) => {
+      if (signal.aborted) return
+      const missing = error instanceof ResponseError && [400, 404].includes(error.response.status)
+      setStatus(missing ? 'missing' : 'error')
+    })
+    return () => controller.abort()
+  }, [id, revision])
+
+  if (!calendar || status === 'error' || status === 'missing') {
+    return (
+      <main className="catalog">
+        <title>Выбор времени — Календарь звонков</title>
+        {status === 'loading' && <p role="status">Загружаем календарь…</p>}
+        {status === 'missing' && <h1>Тип встречи не найден</h1>}
+        {status === 'error' && (
+          <div role="alert">
+            <h1>Не удалось загрузить календарь</h1>
+            <button className="action" onClick={refresh}>Повторить</button>
+          </div>
+        )}
+        <a className="back" href="/book">В каталог</a>
+      </main>
+    )
+  }
+  const { type, days } = calendar
+
+  return (
+    <main className="guest-calendar">
+      <title>{type.title + ' — Календарь звонков'}</title>
+      <a href="/book">← В каталог</a>
+      {!calendar.hasAvailable && <p role="status">На ближайшие 14 дней свободного времени нет</p>}
+      <div className="guest-layout">
+        <section className="guest-details">
+          <span className="duration">{type.durationMinutes} минут</span>
+          <h1>{type.title}</h1>
+          <p>{type.description}</p>
+          <div className="guest-toolbar">
+            <h2>Выберите дату</h2>
+            <button onClick={refresh} disabled={status === 'loading'}>
+              {status === 'loading' ? 'Обновляем…' : 'Обновить'}
+            </button>
+          </div>
+          <div className="guest-days">
+            {Array.from(days, ([date, slots]) => (
+              <button key={date} aria-label={fullDate.format(date)} aria-pressed={date === day}
+                disabled={!slots.length} onClick={() => { setDay(date); setSelected(undefined) }}>
+                {weekday.format(date)}
+                <strong>{new Date(date).getDate()}</strong>
+                {month.format(date)}
+              </button>
+            ))}
+          </div>
+          <p>Ваш часовой пояс · <strong>{time.resolvedOptions().timeZone}</strong></p>
+        </section>
+        {day !== undefined && (
+          <section>
+            <h2>{fullDate.format(day)}</h2>
+            {days.get(day)?.some(slot => slot.status === 'TOO_SOON') && (
+              <p>Записаться можно минимум за час до начала</p>
+            )}
+            {selected && (
+              <p role="status">Выбрано · {time.format(selected.start)}–{time.format(selected.end)}</p>
+            )}
+            <div className="guest-slots">
+              {days.get(day)?.map(slot => (
+                <button key={slot.start.getTime()} aria-pressed={selected === slot}
+                  disabled={slot.status !== 'AVAILABLE'} onClick={() => setSelected(slot)}>
+                  {time.format(slot.start)}–{time.format(slot.end)}
+                  {slot.status === 'TOO_SOON' && <small>Меньше часа</small>}
+                  {slot.status === 'BUSY' && <small>Занято</small>}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  )
+}

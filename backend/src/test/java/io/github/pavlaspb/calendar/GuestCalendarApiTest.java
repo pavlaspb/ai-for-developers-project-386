@@ -1,0 +1,82 @@
+package io.github.pavlaspb.calendar;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+import org.springframework.test.context.bean.override.convention.TestBean;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.json.JsonCompareMode;
+import org.springframework.test.web.servlet.client.RestTestClient;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureRestTestClient
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class GuestCalendarApiTest {
+	@TestBean
+	Clock clock;
+
+	static Clock clock() {
+		return Clock.fixed(Instant.parse("2027-03-05T08:00:30Z"), ZoneOffset.UTC);
+	}
+
+	private static final String TYPE = "/api/meeting-types/07a53ea6-17ce-4d19-8fd0-941ff195a9b2";
+
+	@Test
+	void opensMeetingTypeById(@Autowired RestTestClient client, @Autowired CalendarStore calendar) {
+		CatalogFixtures.populate(calendar);
+		client.get().uri(TYPE).exchange().expectStatus().isOk()
+				.expectHeader().contentType(MediaType.APPLICATION_JSON)
+				.expectBody().consumeWith(OpenApiContract::assertResponse)
+				.json("""
+						{"id":"07a53ea6-17ce-4d19-8fd0-941ff195a9b2","title":"Знакомство",
+						 "description":"Вводный звонок","durationMinutes":30}
+						""", JsonCompareMode.STRICT);
+	}
+
+	@Test
+	void explainsInvalidAndExpiredLinks(@Autowired RestTestClient client) {
+		for (var suffix : new String[]{"", "/slots"}) {
+			client.get().uri(TYPE + suffix).exchange().expectStatus().isNotFound()
+					.expectHeader().contentType(MediaType.APPLICATION_JSON)
+					.expectBody().consumeWith(OpenApiContract::assertResponse)
+					.jsonPath("$.code").isEqualTo("MEETING_TYPE_NOT_FOUND")
+					.jsonPath("$.message").isNotEmpty();
+			client.get().uri("/api/meeting-types/invalid" + suffix).exchange().expectStatus().isBadRequest()
+					.expectHeader().contentType(MediaType.APPLICATION_JSON)
+					.expectBody().consumeWith(OpenApiContract::assertResponse)
+					.jsonPath("$.code").isEqualTo("VALIDATION_ERROR")
+					.jsonPath("$.fields.id").isNotEmpty();
+		}
+	}
+
+	@Test
+	void showsEveryFutureIntervalWithoutBookingDetails(@Autowired RestTestClient client,
+			@Autowired CalendarStore calendar) {
+		CatalogFixtures.populate(calendar);
+		calendar.addBooking(new CalendarRules.Interval(
+				Instant.parse("2027-03-05T09:00:00Z"), Instant.parse("2027-03-05T10:00:00Z")));
+		client.get().uri(TYPE + "/slots").exchange().expectStatus().isOk()
+				.expectHeader().contentType(MediaType.APPLICATION_JSON)
+				.expectBody().consumeWith(OpenApiContract::assertResponse)
+				.jsonPath("$.ownerTimeZone").isEqualTo("Europe/Belgrade")
+				.jsonPath("$.windowStart").isEqualTo("2027-03-05T00:00:00+01:00")
+				.jsonPath("$.windowEnd").isEqualTo("2027-03-19T00:00:00+01:00")
+				.jsonPath("$.slots.length()").isEqualTo(349)
+				.jsonPath("$.slots[0].start").isEqualTo("2027-03-05T09:15:00+01:00")
+				.jsonPath("$.slots[1].status").isEqualTo("TOO_SOON")
+				.jsonPath("$.slots[2].status").isEqualTo("BUSY")
+				.jsonPath("$.slots[3].length()").isEqualTo(3)
+				.jsonPath("$.slots[3].start").isEqualTo("2027-03-05T10:00:00+01:00")
+				.jsonPath("$.slots[3].end").isEqualTo("2027-03-05T10:30:00+01:00")
+				.jsonPath("$.slots[3].status").isEqualTo("BUSY")
+				.jsonPath("$.slots[6].status").isEqualTo("BUSY")
+				.jsonPath("$.slots[7].status").isEqualTo("AVAILABLE")
+				.jsonPath("$.slots[348].start").isEqualTo("2027-03-18T17:30:00+01:00");
+	}
+}

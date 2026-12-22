@@ -175,6 +175,7 @@ h3 {
 }
 
 .meeting-types li {
+  position: relative;
   background: white;
   border-radius: 20px;
   padding: clamp(18px, 3vw, 32px);
@@ -249,4 +250,21 @@ h3 {
   .steps li + li::before {
     display: none;
   }
+}
+
+.pick-time {
+  color: var(--blue);
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.pick-time::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+}
+
+.pick-time:is(:hover, :focus-visible)::after {
+  outline: 2px solid var(--blue);
 }

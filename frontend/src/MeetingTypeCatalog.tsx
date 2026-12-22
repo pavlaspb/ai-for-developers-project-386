@@ -42,6 +42,9 @@ export default function MeetingTypeCatalog() {
                 {type.durationMinutes} минут
               </span>
               <p>{type.description}</p>
+              <a className="pick-time" href={`/book/${type.id}`}>
+                Выбрать время <span aria-hidden="true">→</span>
+              </a>
             </li>
           ))}
         </ul>

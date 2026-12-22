@@ -1,14 +1,17 @@
+import GuestCalendar from './GuestCalendar'
 import MeetingTypeCatalog from './MeetingTypeCatalog.tsx'
 import './App.css'
 
 export default function App() {
+  const booking = window.location.pathname.match(/^\/book\/([^/]+)$/)
   return (
     <>
       <header>
         <img src="/favicon.svg" width="40" height="40" alt="" />
         Календарь звонков
       </header>
-      {window.location.pathname === '/book' ? <MeetingTypeCatalog /> : <HomePage />}
+      {booking ? <GuestCalendar id={booking[1]} />
+        : window.location.pathname === '/book' ? <MeetingTypeCatalog /> : <HomePage />}
     </>
   )
 }

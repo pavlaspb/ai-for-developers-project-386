@@ -1,3 +1,5 @@
-import { Configuration, MeetingTypesApi } from '../.generated/sdk'
+import { Configuration, GuestCalendarApi, MeetingTypesApi } from '../.generated/sdk'
 
-export const meetingTypesApi = new MeetingTypesApi(new Configuration({ basePath: '' }))
+const config = new Configuration({ basePath: '' })
+export const meetingTypesApi = new MeetingTypesApi(config)
+export const guestCalendarApi = new GuestCalendarApi(config)
