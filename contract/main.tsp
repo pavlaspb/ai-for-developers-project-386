@@ -88,3 +88,49 @@ op createMeetingType(@body newMeetingType: NewMeetingType): {
   @statusCode status: 409;
   @body error: MeetingTypeAlreadyExists;
 };
+
+model NewBooking {
+  meetingTypeId: Id;
+  start: offsetDateTime;
+  /** 1–100 символов после обрезки внешних пробелов. */
+  guestName: string;
+  /** Email до 254 символов после обрезки внешних пробелов. */
+  guestEmail: string;
+  /** До 500 символов. Пустой комментарий равнозначен отсутствующему. */
+  comment?: string;
+}
+
+model BookingConfirmation {
+  id: Id;
+  meetingTypeId: Id;
+  title: string;
+  start: offsetDateTime;
+  end: offsetDateTime;
+}
+
+model InvalidSlot {
+  code: "OUTSIDE_WINDOW" | "OUTSIDE_WORKING_HOURS" | "OFF_GRID";
+  message: string;
+}
+
+model BookingConflict {
+  code: "SLOT_BUSY" | "SLOT_STARTED" | "TOO_SOON" | "IDEMPOTENCY_KEY_REUSED";
+  message: string;
+}
+
+@tag("Bookings")
+@route("/api/bookings")
+@post
+op createBooking(@header("Idempotency-Key") idempotencyKey: Id, @body newBooking: NewBooking): {
+  @statusCode status: 201;
+  @body body: BookingConfirmation;
+} | {
+  @statusCode status: 409;
+  @body error: BookingConflict;
+} | {
+  @statusCode status: 400;
+  @body error: ValidationError | InvalidSlot;
+} | {
+  @statusCode status: 404;
+  @body error: MeetingTypeNotFound;
+};

@@ -1,12 +1,18 @@
 package io.github.pavlaspb.calendar;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.cfg.CoercionAction;
 import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
 
 @Component
 class JsonFieldTypes implements JsonMapperBuilderCustomizer {
@@ -18,5 +24,18 @@ class JsonFieldTypes implements JsonMapperBuilderCustomizer {
 				.setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail));
 		builder.withCoercionConfig(BigDecimal.class, config -> config
 				.setCoercion(CoercionInputShape.String, CoercionAction.Fail));
+		builder.addModule(new SimpleModule().addDeserializer(OffsetDateTime.class, new OffsetTimestamp()));
+	}
+
+	// Jackson по умолчанию также принимает число секунд без смещения.
+	private static class OffsetTimestamp extends ValueDeserializer<OffsetDateTime> {
+		@Override
+		public OffsetDateTime deserialize(JsonParser parser, DeserializationContext context) {
+			try {
+				return OffsetDateTime.parse(parser.getString());
+			} catch (DateTimeParseException error) {
+				return context.reportInputMismatch(OffsetDateTime.class, "Укажите время со смещением.");
+			}
+		}
 	}
 }

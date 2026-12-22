@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.github.pavlaspb.calendar.model.BookingWindow;
+import io.github.pavlaspb.calendar.model.InvalidSlot;
 import io.github.pavlaspb.calendar.model.Slot;
 
 final class CalendarRules {
@@ -18,6 +19,31 @@ final class CalendarRules {
 	static final int WINDOW_DAYS = 14;
 
 	record Interval(Instant start, Instant end) {}
+
+	static void validate(Instant now, Interval slot) {
+		var first = now.atZone(OWNER_ZONE).toLocalDate();
+		var start = slot.start().atZone(OWNER_ZONE);
+		var date = start.toLocalDate();
+		if (date.isBefore(first) || !date.isBefore(first.plusDays(WINDOW_DAYS))) {
+			throw new InvalidTime(InvalidSlot.CodeEnum.OUTSIDE_WINDOW, "Дата за пределами окна записи.");
+		}
+		if (date.getDayOfWeek().getValue() > 5 || start.toLocalTime().isBefore(OPEN)
+				|| slot.end().isAfter(date.atTime(CLOSE).atZone(OWNER_ZONE).toInstant())) {
+			throw new InvalidTime(InvalidSlot.CodeEnum.OUTSIDE_WORKING_HOURS,
+					"Выберите будний день с 09:00 до 18:00 по времени Белграда.");
+		}
+		if (start.getMinute() % STEP_MINUTES != 0 || start.getSecond() != 0 || start.getNano() != 0) {
+			throw new InvalidTime(InvalidSlot.CodeEnum.OFF_GRID, "Выберите время начала из календаря.");
+		}
+	}
+
+	static class InvalidTime extends RuntimeException {
+		final InvalidSlot error;
+
+		InvalidTime(InvalidSlot.CodeEnum code, String message) {
+			this.error = new InvalidSlot(code, message);
+		}
+	}
 
 	static Slot.StatusEnum status(Instant now, Interval slot, List<Interval> bookings) {
 		for (var booking : bookings) {

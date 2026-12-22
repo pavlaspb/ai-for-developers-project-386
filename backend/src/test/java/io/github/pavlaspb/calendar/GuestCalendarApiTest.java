@@ -1,8 +1,6 @@
 package io.github.pavlaspb.calendar;
 
 import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
 
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.junit.jupiter.api.Test;
@@ -22,7 +20,7 @@ class GuestCalendarApiTest {
 	Clock clock;
 
 	static Clock clock() {
-		return Clock.fixed(Instant.parse("2027-03-05T08:00:30Z"), ZoneOffset.UTC);
+		return new MutableClock("2027-03-05T08:00:29Z");
 	}
 
 	private static final String TYPE = "/api/meeting-types/07a53ea6-17ce-4d19-8fd0-941ff195a9b2";
@@ -59,8 +57,12 @@ class GuestCalendarApiTest {
 	void showsEveryFutureIntervalWithoutBookingDetails(@Autowired RestTestClient client,
 			@Autowired CalendarStore calendar) {
 		CatalogFixtures.populate(calendar);
-		calendar.addBooking(new CalendarRules.Interval(
-				Instant.parse("2027-03-05T09:00:00Z"), Instant.parse("2027-03-05T10:00:00Z")));
+		client.post().uri("/api/bookings").contentType(MediaType.APPLICATION_JSON)
+				.header("Idempotency-Key", "2277cd59-5ee0-4e4f-9f5d-311cdf4af06b").body("""
+						{"meetingTypeId":"17d7eb37-b142-475b-a925-3d59c9a9ebdc","start":"2027-03-05T09:00:00Z",
+						 "guestName":"Лиса","guestEmail":"fox@example.org"}
+						""").exchange().expectStatus().isCreated();
+		((MutableClock) clock).set("2027-03-05T08:00:30Z");
 		client.get().uri(TYPE + "/slots").exchange().expectStatus().isOk()
 				.expectHeader().contentType(MediaType.APPLICATION_JSON)
 				.expectBody().consumeWith(OpenApiContract::assertResponse)
