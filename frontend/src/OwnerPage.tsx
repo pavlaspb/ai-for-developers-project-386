@@ -1,4 +1,5 @@
 import './OwnerPage.css'
+import OwnerBookings from './OwnerBookings'
 import { useEffect, useState, type SubmitEvent } from 'react'
 import { NewMeetingTypeDurationMinutesEnum, ResponseError, type MeetingType, type ValidationError } from '../.generated/sdk'
 import { meetingTypesApi } from './api'
@@ -12,6 +13,9 @@ export default function OwnerPage() {
     <main className="owner">
       <title>Мой календарь — Календарь звонков</title>
       <h1>Мой календарь</h1>
+      <p className="reset-notice">
+        При перезапуске сервера каталог и записи удалятся. Старые ссылки на выбор времени перестанут работать.
+      </p>
       <div role="tablist" aria-label="Управление календарём">
         {tabs.map((label, index) => (
           <button key={label} role="tab" id={'tab-' + index} aria-selected={index === selected}
@@ -28,7 +32,7 @@ export default function OwnerPage() {
         ))}
       </div>
       <section role="tabpanel" id="owner-panel" aria-labelledby={'tab-' + selected}>
-        {selected === 0 ? <p>Предстоящих встреч нет</p> : <OwnerTypes />}
+        {selected === 0 ? <OwnerBookings /> : <OwnerTypes />}
       </section>
     </main>
   )

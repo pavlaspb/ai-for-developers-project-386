@@ -151,3 +151,25 @@ model OwnerSchedule {
 @route("/api/bookings")
 @get
 op listBookings(): OwnerSchedule;
+
+model BookingDetails {
+  ...UpcomingBooking;
+  guestEmail: string;
+  comment?: string;
+}
+
+model BookingNotFound {
+  code: "BOOKING_NOT_FOUND";
+  message: string;
+}
+
+@tag("Bookings")
+@route("/api/bookings/{id}")
+@get
+op getBooking(@path id: Id): BookingDetails | {
+  @statusCode status: 400;
+  @body error: ValidationError;
+} | {
+  @statusCode status: 404;
+  @body error: BookingNotFound;
+};

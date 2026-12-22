@@ -74,6 +74,29 @@ class BookingApiTest {
 	}
 
 	@Test
+	void showsContactsOnlyUntilEndOfCall() {
+		var review = post(client, UUID.randomUUID().toString(),
+				request(REVIEW, AT_TEN).replace("}", ",\"comment\":\" Вопрос \"}")).created();
+		var intro = post(client, UUID.randomUUID().toString(), request(INTRO, "2027-03-05T11:00:00+01:00")).created();
+		var id = review.path("id").asString();
+		((MutableClock) clock).set("2027-03-05T09:30:00Z");
+		assertThat(details(id, 200)).isEqualTo(((ObjectNode) review)
+				.put("guestName", "Лиса").put("guestEmail", "fox@example.org").put("comment", "Вопрос"));
+		assertThat(details(intro.path("id").asString(), 200).has("comment")).isFalse();
+		((MutableClock) clock).set("2027-03-05T10:00:00Z");
+		assertThat(details(id, 404).path("code").asString()).isEqualTo("BOOKING_NOT_FOUND");
+		assertThat(details(UUID.randomUUID().toString(), 404).path("code").asString()).isEqualTo("BOOKING_NOT_FOUND");
+		assertThat(details("bad", 400).path("code").asString()).isEqualTo("VALIDATION_ERROR");
+	}
+
+	private JsonNode details(String id, int status) {
+		var result = client.get().uri("/api/bookings/" + id).exchange().expectStatus().isEqualTo(status)
+				.expectHeader().contentType(MediaType.APPLICATION_JSON)
+				.expectBody().consumeWith(OpenApiContract::assertResponse).returnResult();
+		return json.readTree(result.getResponseBody());
+	}
+
+	@Test
 	void confirmsCalculatedIntervalAndMarksOnlyOverlappingSlotsBusy() {
 		var booking = post(client, UUID.randomUUID().toString(), request(REVIEW, AT_TEN)).created();
 		assertThat(booking.size()).isEqualTo(5);

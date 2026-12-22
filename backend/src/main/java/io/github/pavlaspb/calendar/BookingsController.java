@@ -5,6 +5,8 @@ import java.util.UUID;
 import io.github.pavlaspb.calendar.api.BookingsApi;
 import io.github.pavlaspb.calendar.model.BookingConfirmation;
 import io.github.pavlaspb.calendar.model.BookingConflict;
+import io.github.pavlaspb.calendar.model.BookingDetails;
+import io.github.pavlaspb.calendar.model.BookingNotFound;
 import io.github.pavlaspb.calendar.model.InvalidSlot;
 import io.github.pavlaspb.calendar.model.NewBooking;
 import io.github.pavlaspb.calendar.model.OwnerSchedule;
@@ -23,6 +25,19 @@ record BookingsController(CalendarStore calendar) implements BookingsApi {
 	@Override
 	public ResponseEntity<OwnerSchedule> listBookings() {
 		return ResponseEntity.ok(calendar.schedule());
+	}
+
+	@Override
+	public ResponseEntity<BookingDetails> getBooking(UUID id) {
+		return ResponseEntity.ok(calendar.booking(id).orElseThrow(UnknownBooking::new));
+	}
+
+	private static class UnknownBooking extends RuntimeException {}
+
+	@ExceptionHandler(UnknownBooking.class)
+	ResponseEntity<BookingNotFound> unknownBooking() {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+				new BookingNotFound(BookingNotFound.CodeEnum.BOOKING_NOT_FOUND, "Запись не найдена"));
 	}
 
 	@ExceptionHandler

@@ -64,6 +64,36 @@ paths:
                 $ref: '#/components/schemas/OwnerSchedule'
       tags:
         - Bookings
+  /api/bookings/{id}:
+    get:
+      operationId: getBooking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetails'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingNotFound'
+      tags:
+        - Bookings
   /api/meeting-types:
     get:
       operationId: listMeetingTypes
@@ -205,6 +235,47 @@ components:
             - SLOT_STARTED
             - TOO_SOON
             - IDEMPOTENCY_KEY_REUSED
+        message:
+          type: string
+    BookingDetails:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - title
+        - start
+        - end
+        - guestName
+        - guestEmail
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        meetingTypeId:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        guestName:
+          type: string
+        guestEmail:
+          type: string
+        comment:
+          type: string
+    BookingNotFound:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - BOOKING_NOT_FOUND
         message:
           type: string
     BookingWindow:

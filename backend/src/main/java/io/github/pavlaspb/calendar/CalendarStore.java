@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import io.github.pavlaspb.calendar.model.BookingConfirmation;
 import io.github.pavlaspb.calendar.model.BookingConflict;
+import io.github.pavlaspb.calendar.model.BookingDetails;
 import io.github.pavlaspb.calendar.model.BookingWindow;
 import io.github.pavlaspb.calendar.model.MeetingType;
 import io.github.pavlaspb.calendar.model.NewBooking;
@@ -29,6 +30,11 @@ class CalendarStore {
 		UpcomingBooking summary() {
 			return new UpcomingBooking(confirmation.id(), confirmation.meetingTypeId(), confirmation.title(),
 					confirmation.start(), confirmation.end(), request.guestName());
+		}
+
+		BookingDetails details() {
+			return new BookingDetails(confirmation.id(), confirmation.meetingTypeId(), confirmation.title(),
+					confirmation.start(), confirmation.end(), request.guestName(), request.guestEmail(), request.comment());
 		}
 
 		CalendarRules.Interval interval() {
@@ -87,6 +93,12 @@ class CalendarStore {
 		var upcoming = bookings.values().stream().map(Booking::summary)
 				.sorted(Comparator.comparing(UpcomingBooking::start)).toList();
 		return new OwnerSchedule(CalendarRules.OWNER_ZONE.getId(), serverNow, upcoming);
+	}
+
+	synchronized Optional<BookingDetails> booking(UUID id) {
+		now();
+		return bookings.values().stream().filter(b -> b.confirmation().id().equals(id))
+				.findFirst().map(Booking::details);
 	}
 
 	synchronized BookingConfirmation book(UUID key, NewBooking input) {
