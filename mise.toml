@@ -95,9 +95,7 @@ run = ["mise run generate:openapi", "mise run generate:sdk ::: generate:server"]
 
 [tasks."install:chromium"]
 run = """
-args="install --only-shell chromium"
-if [ "${GITHUB_ACTIONS:-}" = true ]; then args="$args --with-deps"; fi
-backend/mvnw -f backend -B -ntp org.codehaus.mojo:exec-maven-plugin:3.6.3:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test -Dexec.args="$args"
+backend/mvnw -f backend -B -ntp org.codehaus.mojo:exec-maven-plugin:3.6.3:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test -Dexec.args="install --only-shell chromium"
 """
 
 [tasks."check:docker"]
