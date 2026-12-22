@@ -1,20 +1,7 @@
-import { useEffect, useState } from 'react'
-import type { MeetingType } from '../.generated/sdk'
-import { meetingTypesApi } from './api'
+import { useMeetingTypes } from './useMeetingTypes'
 
 export default function MeetingTypeCatalog() {
-  const [types, setTypes] = useState<MeetingType[] | 'loading' | 'error'>('loading')
-
-  useEffect(() => {
-    if (types !== 'loading') return
-    const controller = new AbortController()
-    const { signal } = controller
-    meetingTypesApi.listMeetingTypes({ signal }).then(
-      result => { if (!signal.aborted) setTypes(result) },
-      () => { if (!signal.aborted) setTypes('error') },
-    )
-    return () => controller.abort()
-  }, [types])
+  const { types, setTypes } = useMeetingTypes()
 
   return (
     <main className="catalog">

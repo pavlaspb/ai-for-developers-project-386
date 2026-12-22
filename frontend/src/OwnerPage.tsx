@@ -1,8 +1,9 @@
 import './OwnerPage.css'
 import OwnerBookings from './OwnerBookings'
-import { useEffect, useState, type SubmitEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { NewMeetingTypeDurationMinutesEnum, ResponseError, type MeetingType, type ValidationError } from '../.generated/sdk'
 import { meetingTypesApi } from './api'
+import { useMeetingTypes } from './useMeetingTypes'
 
 const tabs = ['Встречи', 'Типы встреч']
 
@@ -39,18 +40,7 @@ export default function OwnerPage() {
 }
 
 function OwnerTypes() {
-  const [types, setTypes] = useState<MeetingType[] | 'loading' | 'error'>('loading')
-
-  useEffect(() => {
-    if (types !== 'loading') return
-    const controller = new AbortController()
-    const { signal } = controller
-    meetingTypesApi.listMeetingTypes({ signal }).then(
-      result => { if (!signal.aborted) setTypes(result) },
-      () => { if (!signal.aborted) setTypes('error') },
-    )
-    return () => controller.abort()
-  }, [types])
+  const { types, setTypes } = useMeetingTypes()
 
   if (types === 'loading') return <p role="status">Загружаем типы встреч…</p>
   if (types === 'error') return (

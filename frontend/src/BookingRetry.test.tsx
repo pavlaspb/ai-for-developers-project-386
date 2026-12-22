@@ -1,14 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import {
-  BookingsApi, FetchError, GuestCalendarApi, ResponseError, type BookingWindow, type MeetingType,
+  BookingsApi, FetchError, GuestCalendarApi, ResponseError, type BookingWindow,
 } from '../.generated/sdk'
-import App from './App'
+import { intro, mockGuestCalendar, openBooking } from './bookingTestHelpers'
 
-const type: MeetingType = {
-  id: '07a53ea6-17ce-4d19-8fd0-941ff195a9b2',
-  title: 'Знакомство', description: 'Вводный звонок', durationMinutes: 30,
-}
 const calendar: BookingWindow = {
   ownerTimeZone: 'Europe/Belgrade',
   windowStart: new Date('2027-03-01T00:00:00+01:00'),
@@ -26,13 +22,10 @@ afterEach(() => {
 })
 
 async function loseResponse() {
-  window.history.replaceState(null, '', '/book/' + type.id)
-  vi.spyOn(GuestCalendarApi.prototype, 'getMeetingType').mockResolvedValue(type)
-  vi.spyOn(GuestCalendarApi.prototype, 'listSlots').mockResolvedValue(calendar)
+  mockGuestCalendar(calendar)
   const book = vi.spyOn(BookingsApi.prototype, 'createBooking')
     .mockRejectedValueOnce(new FetchError(new TypeError('Network error')))
-  render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: '10:00–10:30' }))
+  await openBooking()
   fireEvent.change(screen.getByLabelText('Имя или псевдоним'), { target: { value: 'Лиса' } })
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'fox@example.org' } })
   fireEvent.change(screen.getByLabelText(/Комментарий/), { target: { value: 'О проекте' } })
@@ -46,7 +39,7 @@ async function loseResponse() {
 test('после потери ответа повтор сохраняет данные и ключ попытки', async () => {
   const book = await loseResponse()
   const { start, end } = calendar.slots[0]
-  book.mockResolvedValueOnce({ id: crypto.randomUUID(), meetingTypeId: type.id, title: type.title, start, end })
+  book.mockResolvedValueOnce({ id: crypto.randomUUID(), meetingTypeId: intro.id, title: intro.title, start, end })
   screen.getByDisplayValue('Лиса')
   screen.getByDisplayValue('fox@example.org')
   screen.getByDisplayValue('О проекте')
@@ -64,7 +57,7 @@ test('после потери ответа повтор сохраняет да�
 test.each(['данных', 'слота'])('после изменения %s нужна новая попытка', async change => {
   const book = await loseResponse()
   const { start, end } = calendar.slots[change === 'слота' ? 1 : 0]
-  book.mockResolvedValueOnce({ id: crypto.randomUUID(), meetingTypeId: type.id, title: type.title, start, end })
+  book.mockResolvedValueOnce({ id: crypto.randomUUID(), meetingTypeId: intro.id, title: intro.title, start, end })
   if (change === 'слота') {
     fireEvent.click(screen.getByRole('button', { name: '11:00–11:30' }))
   } else {

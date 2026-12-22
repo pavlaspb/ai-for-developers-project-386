@@ -1,17 +1,12 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   BookingsApi, GuestCalendarApi, ResponseError,
-  type BookingConfirmation, type BookingWindow, type MeetingType, type Slot,
+  type BookingConfirmation, type BookingWindow, type Slot,
 } from '../.generated/sdk'
 import App from './App'
+import { intro, mockGuestCalendar, openBooking } from './bookingTestHelpers'
 
-const type: MeetingType = {
-  id: '07a53ea6-17ce-4d19-8fd0-941ff195a9b2',
-  title: 'Знакомство',
-  description: 'Вводный звонок',
-  durationMinutes: 30,
-}
 const slot = (day: number, status: Slot['status']): Slot => ({
   start: new Date(2027, 2, day, 10),
   end: new Date(2027, 2, day, 10, 30),
@@ -25,9 +20,7 @@ const calendar: BookingWindow = {
 }
 
 beforeEach(() => {
-  window.history.replaceState(null, '', '/book/' + type.id)
-  vi.spyOn(GuestCalendarApi.prototype, 'getMeetingType').mockResolvedValue(type)
-  vi.spyOn(GuestCalendarApi.prototype, 'listSlots').mockResolvedValue(calendar)
+  mockGuestCalendar(calendar)
 })
 
 afterEach(() => {
@@ -93,18 +86,12 @@ test('сбой запроса можно повторить, а при уста�
   expect(screen.getByRole('link', { name: /В каталог/ }).getAttribute('href')).toBe('/book')
 })
 
-async function openBooking() {
-  render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: '10:00–10:30' }))
-  return within(screen.getByRole('form', { name: 'Запись на звонок' }))
-}
-
 test('гость сверяет слот и видит подтверждение только после ответа сервера', async () => {
   let confirm!: (result: BookingConfirmation) => void
   const request = new Promise<BookingConfirmation>(resolve => { confirm = resolve })
   const book = vi.spyOn(BookingsApi.prototype, 'createBooking').mockReturnValue(request)
   const form = await openBooking()
-  form.getByText(type.title)
+  form.getByText(intro.title)
   form.getByText(/3 марта 2027/)
   form.getByText('10:00–10:30')
   form.getByText(Intl.DateTimeFormat().resolvedOptions().timeZone)
@@ -120,11 +107,11 @@ test('гость сверяет слот и видит подтверждени�
   const { start, end } = calendar.slots[1]
   expect(book).toHaveBeenCalledWith({
     idempotencyKey: expect.stringMatching(/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i),
-    newBooking: { meetingTypeId: type.id, start, guestName: 'Лиса', guestEmail: 'fox@example.org', comment: 'О проекте' },
+    newBooking: { meetingTypeId: intro.id, start, guestName: 'Лиса', guestEmail: 'fox@example.org', comment: 'О проекте' },
   })
-  confirm({ id: crypto.randomUUID(), meetingTypeId: type.id, title: type.title, start, end })
+  confirm({ id: crypto.randomUUID(), meetingTypeId: intro.id, title: intro.title, start, end })
   await screen.findByRole('heading', { name: 'Запись подтверждена' })
-  screen.getByText(type.title)
+  screen.getByText(intro.title)
   screen.getByText(/3 марта 2027/)
   screen.getByText('10:00–10:30')
   screen.getByText(Intl.DateTimeFormat().resolvedOptions().timeZone)
@@ -134,7 +121,7 @@ test('гость сверяет слот и видит подтверждени�
 
 test('гость исправляет ошибки полей без потери ввода, пробелы в комментарии не отправляются', async () => {
   const book = vi.spyOn(BookingsApi.prototype, 'createBooking').mockResolvedValue({
-    id: crypto.randomUUID(), meetingTypeId: type.id, title: type.title,
+    id: crypto.randomUUID(), meetingTypeId: intro.id, title: intro.title,
     start: calendar.slots[1].start, end: calendar.slots[1].end,
   })
   const form = await openBooking()

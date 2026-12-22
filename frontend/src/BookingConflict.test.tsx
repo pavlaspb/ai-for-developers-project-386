@@ -1,12 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { BookingsApi, GuestCalendarApi, ResponseError, type BookingWindow } from '../.generated/sdk'
-import App from './App'
+import { BookingsApi, ResponseError, type BookingWindow } from '../.generated/sdk'
+import { intro, mockGuestCalendar, openBooking } from './bookingTestHelpers'
 
-const type = {
-  id: '07a53ea6-17ce-4d19-8fd0-941ff195a9b2',
-  title: 'Знакомство', description: 'Вводный звонок', durationMinutes: 30,
-} as const
 const first = { start: new Date(2027, 2, 5, 10), end: new Date(2027, 2, 5, 10, 30) }
 const next = { start: new Date(2027, 2, 5, 11), end: new Date(2027, 2, 5, 11, 30) }
 const calendar: BookingWindow = {
@@ -24,11 +20,8 @@ afterEach(() => {
 })
 
 async function fillBooking() {
-  window.history.replaceState(null, '', '/book/' + type.id)
-  vi.spyOn(GuestCalendarApi.prototype, 'getMeetingType').mockResolvedValue(type)
-  const slots = vi.spyOn(GuestCalendarApi.prototype, 'listSlots').mockResolvedValue(calendar)
-  render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: '10:00–10:30' }))
+  const slots = mockGuestCalendar(calendar)
+  await openBooking()
   fireEvent.change(screen.getByLabelText('Имя или псевдоним'), { target: { value: guest.guestName } })
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: guest.guestEmail } })
   fireEvent.change(screen.getByLabelText(/Комментарий/), { target: { value: guest.comment } })
@@ -44,7 +37,7 @@ test('пока гость заполнял форму, до начала ост�
   const message = 'Записаться можно минимум за час до начала'
   const book = vi.spyOn(BookingsApi.prototype, 'createBooking')
     .mockRejectedValueOnce(new ResponseError(Response.json({ code: 'TOO_SOON', message }, { status: 409 })))
-    .mockResolvedValueOnce({ id: crypto.randomUUID(), meetingTypeId: type.id, title: type.title, ...next })
+    .mockResolvedValueOnce({ id: crypto.randomUUID(), meetingTypeId: intro.id, title: intro.title, ...next })
   slots.mockResolvedValue({
     ...calendar, slots: [{ ...first, status: 'TOO_SOON' }, { ...next, status: 'AVAILABLE' }],
   })
@@ -63,7 +56,7 @@ test('пока гость заполнял форму, до начала ост�
   await screen.findByText('Запись подтверждена')
   const [original, second] = book.mock.calls
   expect(second[0].idempotencyKey).not.toBe(original[0].idempotencyKey)
-  expect(second[0].newBooking).toEqual({ meetingTypeId: type.id, start: next.start, ...guest })
+  expect(second[0].newBooking).toEqual({ meetingTypeId: intro.id, start: next.start, ...guest })
 })
 
 test('даже если обновить календарь после конфликта не удалось, повтор загрузки сохраняет дату и все поля', async () => {
@@ -90,7 +83,7 @@ test('возврат на вкладку после потери ответа п
   const slots = await fillBooking()
   const book = vi.spyOn(BookingsApi.prototype, 'createBooking')
     .mockRejectedValueOnce(new Error('network'))
-    .mockResolvedValueOnce({ id: crypto.randomUUID(), meetingTypeId: type.id, title: type.title, ...first })
+    .mockResolvedValueOnce({ id: crypto.randomUUID(), meetingTypeId: intro.id, title: intro.title, ...first })
   submit()
   await screen.findByText('Не удалось проверить, создана ли запись')
   slots.mockResolvedValue({ ...calendar, slots: [{ ...next, status: 'AVAILABLE' }] })
