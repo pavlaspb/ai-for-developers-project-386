@@ -10,16 +10,23 @@ const weekday = new Intl.DateTimeFormat('ru', { weekday: 'short' })
 const month = new Intl.DateTimeFormat('ru', { month: 'short' })
 const time = new Intl.DateTimeFormat('ru', { hour: '2-digit', minute: '2-digit' })
 
+const slotMessages = {
+  AVAILABLE: undefined,
+  BUSY: { label: 'Занято', reason: 'Это время уже заняли, выберите другое' },
+  TOO_SOON: { label: 'Меньше часа', reason: 'Записаться можно минимум за час до начала' },
+}
+
 function localDay(date: Date) {
   return new Date(date).setHours(0, 0, 0, 0)
 }
 
 function groupByDay(calendar: BookingWindow) {
   const days = new Map<number, Slot[]>()
-  const cursor = new Date(localDay(calendar.windowStart))
+  let cursor = new Date(localDay(calendar.windowStart))
   while (cursor < calendar.windowEnd) {
     days.set(cursor.getTime(), [])
-    cursor.setDate(cursor.getDate() + 1)
+    // Местная полночь при переводе часов может стать 01:00 только на один день.
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1)
   }
   for (const slot of calendar.slots) days.get(localDay(slot.start))?.push(slot)
   return days
@@ -117,8 +124,7 @@ export default function GuestCalendar({ id }: { id: string }) {
     if (booking.retrying) return
     if (form?.reason || !form?.slot) return form?.reason
     if (!current) return 'Время начала звонка уже наступило.'
-    if (current.status === 'BUSY') return 'Это время уже заняли, выберите другое'
-    if (current.status === 'TOO_SOON') return 'Записаться можно минимум за час до начала'
+    return slotMessages[current.status]?.reason
   }
 
   function chooseDay(date: number) {
@@ -172,7 +178,7 @@ export default function GuestCalendar({ id }: { id: string }) {
           <section>
             <h2>{fullDate.format(day)}</h2>
             {days.get(day)?.some(slot => slot.status === 'TOO_SOON') && (
-              <p>Записаться можно минимум за час до начала</p>
+              <p>{slotMessages.TOO_SOON.reason}</p>
             )}
             {selected && (
               <p role="status">Выбрано · {time.format(selected.start)}–{time.format(selected.end)}</p>
@@ -182,8 +188,7 @@ export default function GuestCalendar({ id }: { id: string }) {
                 <button key={slot.start.getTime()} aria-pressed={selected === slot}
                   disabled={!canChoose || slot.status !== 'AVAILABLE'} onClick={() => chooseSlot(slot)}>
                   {time.format(slot.start)}–{time.format(slot.end)}
-                  {slot.status === 'TOO_SOON' && <small>Меньше часа</small>}
-                  {slot.status === 'BUSY' && <small>Занято</small>}
+                  {slot.status !== 'AVAILABLE' && <small>{slotMessages[slot.status].label}</small>}
                 </button>
               ))}
             </div>

@@ -3,7 +3,6 @@ package io.github.pavlaspb.calendar;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.UUID;
 
 import com.microsoft.playwright.Browser;
@@ -24,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 		properties = "spring.web.resources.static-locations=file:../frontend/dist/")
-@DirtiesContext
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class GuestCalendarBrowserIT {
 	@LocalServerPort
 	int port;
@@ -32,8 +31,8 @@ class GuestCalendarBrowserIT {
 	@TestBean
 	Clock clock;
 
-	static Clock clock() {
-		return Clock.fixed(Instant.parse("2027-02-20T07:00:00Z"), ZoneOffset.UTC);
+	static MutableClock clock() {
+		return new MutableClock("2027-02-20T07:00:00Z");
 	}
 
 	@Test
@@ -84,6 +83,23 @@ class GuestCalendarBrowserIT {
 			assertEquals(true, page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"));
 			page.getByText("В каталог").click();
 			assertThat(page).hasURL(url);
+		}
+	}
+
+	@Test
+	void showsSlotsAfterMidnightClockChangeInSantiago(@Autowired CalendarStore calendar) {
+		((MutableClock) clock).set("2027-09-01T06:00:00Z");
+		var type = new MeetingType(UUID.randomUUID(), "Разбор", "Ревью проекта",
+				MeetingType.DurationMinutesEnum.NUMBER_45);
+		calendar.addMeetingType(type);
+		try (var playwright = Playwright.create(); var browser = playwright.chromium().launch()) {
+			var page = browser.newPage(new Browser.NewPageOptions().setTimezoneId("America/Santiago"));
+			page.clock().setFixedTime(clock.millis());
+			page.navigate("http://127.0.0.1:" + port + "/book/" + type.id());
+			var monday = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("6 сентября 2027"));
+			assertThat(monday).isEnabled();
+			monday.click();
+			assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("04:00–04:45"))).isEnabled();
 		}
 	}
 }
