@@ -1,3 +1,4 @@
+import MeetingTypeCatalog from './MeetingTypeCatalog.tsx'
 import './App.css'
 
 export default function App() {
@@ -9,18 +10,6 @@ export default function App() {
       </header>
       {window.location.pathname === '/book' ? <MeetingTypeCatalog /> : <HomePage />}
     </>
-  )
-}
-
-function MeetingTypeCatalog() {
-  return (
-    <main className="catalog">
-      <title>Каталог типов встреч — Календарь звонков</title>
-      <img src="/favicon.svg" width="64" height="64" alt="" />
-      <h1>Каталог типов встреч</h1>
-      <p>Скоро здесь можно будет выбрать встречу</p>
-      <a className="action" href="/">На главную</a>
-    </main>
   )
 }
 
