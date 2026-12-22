@@ -1,6 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { GuestCalendarApi, ResponseError, type BookingWindow, type MeetingType, type Slot } from '../.generated/sdk'
+import {
+  BookingsApi, GuestCalendarApi, ResponseError,
+  type BookingConfirmation, type BookingWindow, type MeetingType, type Slot,
+} from '../.generated/sdk'
 import App from './App'
 
 const type: MeetingType = {
@@ -88,4 +91,96 @@ test('сбой запроса можно повторить, а при уста�
   fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
   await screen.findByText('Тип встречи не найден')
   expect(screen.getByRole('link', { name: /В каталог/ }).getAttribute('href')).toBe('/book')
+})
+
+async function openBooking() {
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: '10:00–10:30' }))
+  return within(screen.getByRole('form', { name: 'Запись на звонок' }))
+}
+
+test('гость сверяет слот и видит подтверждение только после ответа сервера', async () => {
+  let confirm!: (result: BookingConfirmation) => void
+  const request = new Promise<BookingConfirmation>(resolve => { confirm = resolve })
+  const book = vi.spyOn(BookingsApi.prototype, 'createBooking').mockReturnValue(request)
+  const form = await openBooking()
+  form.getByText(type.title)
+  form.getByText(/3 марта 2027/)
+  form.getByText('10:00–10:30')
+  form.getByText(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  form.getByText('Это учебный календарь. Любой, кто откроет страницу владельца, сможет увидеть данные записи. '
+    + 'Используйте вымышленные имя и адрес электронной почты. Не указывайте личные данные в комментарии.')
+  fireEvent.change(form.getByLabelText('Имя или псевдоним'), { target: { value: ' Лиса ' } })
+  fireEvent.change(form.getByLabelText('Email'), { target: { value: ' fox@example.org ' } })
+  fireEvent.change(form.getByLabelText(/Комментарий/), { target: { value: ' О проекте ' } })
+  const submit = form.getByRole('button', { name: 'Подтвердить запись' })
+  fireEvent.click(submit)
+  expect(submit.hasAttribute('disabled')).toBe(true)
+  expect(screen.queryByText('Запись подтверждена')).toBeNull()
+  const { start, end } = calendar.slots[1]
+  expect(book).toHaveBeenCalledWith({
+    idempotencyKey: expect.stringMatching(/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i),
+    newBooking: { meetingTypeId: type.id, start, guestName: 'Лиса', guestEmail: 'fox@example.org', comment: 'О проекте' },
+  })
+  confirm({ id: crypto.randomUUID(), meetingTypeId: type.id, title: type.title, start, end })
+  await screen.findByRole('heading', { name: 'Запись подтверждена' })
+  screen.getByText(type.title)
+  screen.getByText(/3 марта 2027/)
+  screen.getByText('10:00–10:30')
+  screen.getByText(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  expect(screen.queryByRole('form')).toBeNull()
+  expect(screen.getByRole('link', { name: /В каталог/ }).getAttribute('href')).toBe('/book')
+})
+
+test('гость исправляет ошибки полей без потери ввода, пробелы в комментарии не отправляются', async () => {
+  const book = vi.spyOn(BookingsApi.prototype, 'createBooking').mockResolvedValue({
+    id: crypto.randomUUID(), meetingTypeId: type.id, title: type.title,
+    start: calendar.slots[1].start, end: calendar.slots[1].end,
+  })
+  const form = await openBooking()
+  const name = form.getByLabelText('Имя или псевдоним')
+  const email = form.getByLabelText('Email')
+  const comment = form.getByLabelText(/Комментарий/)
+  const submit = form.getByRole('button', { name: 'Подтвердить запись' })
+  fireEvent.change(name, { target: { value: '  ' } })
+  fireEvent.change(email, { target: { value: 'fox@example' } })
+  fireEvent.change(comment, { target: { value: 'а'.repeat(501) } })
+  fireEvent.click(submit)
+  form.getByRole('textbox', { name: /Имя/, description: /от 1 до 100/ })
+  form.getByRole('textbox', { name: /Email/, description: /Введите email/ })
+  form.getByRole('textbox', { name: /Комментарий/, description: /до 500/ })
+  form.getByDisplayValue('fox@example')
+  form.getByDisplayValue('а'.repeat(501))
+  fireEvent.change(name, { target: { value: 'а'.repeat(101) } })
+  fireEvent.change(email, { target: { value: 'f'.repeat(243) + '@example.org' } })
+  fireEvent.change(comment, { target: { value: '  ' } })
+  fireEvent.click(submit)
+  expect(book).not.toHaveBeenCalled()
+  expect(form.getAllByRole('alert')).toHaveLength(2)
+  fireEvent.change(name, { target: { value: ' ' + '🦊'.repeat(100) + ' ' } })
+  fireEvent.change(email, { target: { value: 'f'.repeat(242) + '@example.org' } })
+  fireEvent.click(submit)
+  await screen.findByText('Запись подтверждена')
+  expect(book.mock.calls[0][0].newBooking.comment).toBeUndefined()
+})
+
+test('при отказе сервера гость видит ошибку поля или причину отказа и сохраняет ввод', async () => {
+  const invalid = { code: 'VALIDATION_ERROR', fields: { guestEmail: 'Проверьте email.' } }
+  const busy = { code: 'SLOT_BUSY', message: 'Это время уже заняли, выберите другое' }
+  vi.spyOn(BookingsApi.prototype, 'createBooking')
+    .mockRejectedValueOnce(new ResponseError(Response.json(invalid, { status: 400 })))
+    .mockRejectedValueOnce(new ResponseError(Response.json(busy, { status: 409 })))
+  const form = await openBooking()
+  fireEvent.change(form.getByLabelText('Имя или псевдоним'), { target: { value: 'Лиса' } })
+  const email = form.getByLabelText('Email')
+  fireEvent.change(email, { target: { value: 'fox@example.org' } })
+  const submit = form.getByRole('button', { name: 'Подтвердить запись' })
+  fireEvent.click(submit)
+  await form.findByRole('textbox', { name: 'Email', description: 'Проверьте email.' })
+  fireEvent.change(email, { target: { value: 'fox2@example.org' } })
+  fireEvent.click(submit)
+  await screen.findByText(busy.message)
+  form.getByDisplayValue('Лиса')
+  form.getByDisplayValue('fox2@example.org')
+  expect(screen.queryByText('Запись подтверждена')).toBeNull()
 })

@@ -2,6 +2,7 @@ package io.github.pavlaspb.calendar;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
 
@@ -16,8 +17,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.convention.TestBean;
+import tools.jackson.databind.json.JsonMapper;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 		properties = "spring.web.resources.static-locations=file:../frontend/dist/")
@@ -34,7 +37,7 @@ class GuestCalendarBrowserIT {
 	}
 
 	@Test
-	void selectsLastSlotOnFifteenthLocalDateInTokyo(@Autowired CalendarStore calendar) {
+	void selectsAndBooksLastSlotOnFifteenthLocalDateInTokyo(@Autowired CalendarStore calendar) {
 		var type = new MeetingType(UUID.randomUUID(), "Разбор", "Ревью проекта",
 				MeetingType.DurationMinutesEnum.NUMBER_45);
 		calendar.addMeetingType(type);
@@ -55,8 +58,32 @@ class GuestCalendarBrowserIT {
 			slot.click();
 			assertThat(slot).hasAttribute("aria-pressed", "true");
 			assertThat(page.getByRole(AriaRole.STATUS)).containsText("01:15–02:00");
-			org.assertj.core.api.Assertions.assertThat(page.evaluate(
-					"document.documentElement.scrollWidth <= window.innerWidth")).isEqualTo(true);
+			var form = page.getByRole(AriaRole.FORM);
+			assertThat(form).containsText("Разбор");
+			assertThat(form).containsText("6 марта 2027");
+			assertThat(form).containsText("01:15–02:00");
+			assertThat(form).containsText("Asia/Tokyo");
+			assertThat(form).containsText("Используйте вымышленные имя и адрес электронной почты");
+			assertEquals(true, page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"));
+
+			form.getByLabel("Имя или псевдоним").fill("Лиса");
+			form.getByLabel("Email").fill("fox@example.org");
+			form.getByLabel("Комментарий").fill("Обсудим проект");
+			var response = page.waitForResponse(r -> r.url().endsWith("/api/bookings")
+					&& r.request().method().equals("POST"), () -> form.getByText("Подтвердить запись").click());
+			assertEquals(201, response.status());
+			var result = JsonMapper.shared().readTree(response.body());
+			assertEquals(type.id().toString(), result.get("meetingTypeId").asString());
+			assertEquals(Instant.parse("2027-03-05T16:15:00Z"), OffsetDateTime.parse(result.get("start").asString()).toInstant());
+			assertEquals(Instant.parse("2027-03-05T17:00:00Z"), OffsetDateTime.parse(result.get("end").asString()).toInstant());
+			assertThat(page.getByText("Запись подтверждена")).isVisible();
+			assertThat(page.getByText(result.get("title").asString())).isVisible();
+			assertThat(page.getByText("6 марта 2027")).isVisible();
+			assertThat(page.getByText("01:15–02:00")).isVisible();
+			assertThat(page.getByText("Asia/Tokyo")).isVisible();
+			assertEquals(true, page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"));
+			page.getByText("В каталог").click();
+			assertThat(page).hasURL(url);
 		}
 	}
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { ResponseError, type BookingWindow, type MeetingType, type Slot } from '../.generated/sdk'
 import { guestCalendarApi } from './api'
+import BookingForm, { BookingSummary } from './BookingForm'
+import { useBooking } from './useBooking'
 import './GuestCalendar.css'
 
 const fullDate = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -30,6 +32,7 @@ type Calendar = {
 }
 
 export default function GuestCalendar({ id }: { id: string }) {
+  const booking = useBooking()
   const [calendar, setCalendar] = useState<Calendar>()
   const [day, setDay] = useState<number>()
   const [selected, setSelected] = useState<Slot>()
@@ -42,12 +45,13 @@ export default function GuestCalendar({ id }: { id: string }) {
   }
 
   useEffect(() => {
+    if (booking.pending || booking.confirmation) return
     function onReturn() {
       if (document.visibilityState === 'visible') refresh()
     }
     document.addEventListener('visibilitychange', onReturn)
     return () => document.removeEventListener('visibilitychange', onReturn)
-  }, [])
+  }, [booking.pending, booking.confirmation])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -73,6 +77,21 @@ export default function GuestCalendar({ id }: { id: string }) {
     })
     return () => controller.abort()
   }, [id, revision])
+
+  if (booking.confirmation) {
+    return (
+      <main className="catalog booking-confirmation">
+        <title>Запись подтверждена — Календарь звонков</title>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="48" height="48">
+          <circle cx="12" cy="12" r="10" />
+          <path d="m7 12 3 3 7-7" />
+        </svg>
+        <h1>Запись подтверждена</h1>
+        <BookingSummary {...booking.confirmation} />
+        <a className="action" href="/book">В каталог</a>
+      </main>
+    )
+  }
 
   if (!calendar || status === 'error' || status === 'missing') {
     return (
@@ -104,14 +123,14 @@ export default function GuestCalendar({ id }: { id: string }) {
           <p>{type.description}</p>
           <div className="guest-toolbar">
             <h2>Выберите дату</h2>
-            <button onClick={refresh} disabled={status === 'loading'}>
+            <button onClick={refresh} disabled={booking.pending || status === 'loading'}>
               {status === 'loading' ? 'Обновляем…' : 'Обновить'}
             </button>
           </div>
           <div className="guest-days">
             {Array.from(days, ([date, slots]) => (
               <button key={date} aria-label={fullDate.format(date)} aria-pressed={date === day}
-                disabled={!slots.length} onClick={() => { setDay(date); setSelected(undefined) }}>
+                disabled={booking.pending || !slots.length} onClick={() => { setDay(date); setSelected(undefined) }}>
                 {weekday.format(date)}
                 <strong>{new Date(date).getDate()}</strong>
                 {month.format(date)}
@@ -132,7 +151,7 @@ export default function GuestCalendar({ id }: { id: string }) {
             <div className="guest-slots">
               {days.get(day)?.map(slot => (
                 <button key={slot.start.getTime()} aria-pressed={selected === slot}
-                  disabled={slot.status !== 'AVAILABLE'} onClick={() => setSelected(slot)}>
+                  disabled={booking.pending || slot.status !== 'AVAILABLE'} onClick={() => setSelected(slot)}>
                   {time.format(slot.start)}–{time.format(slot.end)}
                   {slot.status === 'TOO_SOON' && <small>Меньше часа</small>}
                   {slot.status === 'BUSY' && <small>Занято</small>}
@@ -142,6 +161,7 @@ export default function GuestCalendar({ id }: { id: string }) {
           </section>
         )}
       </div>
+      {selected && <BookingForm type={type} slot={selected} booking={booking} />}
     </main>
   )
 }
