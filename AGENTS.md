@@ -5,7 +5,14 @@
 - Для разработки открой два терминала. В первом выполни `mise run dev:backend`, во втором — `mise run dev:frontend`. Открой адрес, который напечатает Vite.
 - `mise run lint` проверяет код, `mise run test` запускает JUnit и Vitest. Перед отправкой изменений выполни `mise run check`. Эту же команду запускает CI.
 - Используй Conventional Commits (`тип(область): описание`). Область необязательна. Пример — `test(backend): check health endpoint`.
+- В конце заголовка каждого коммита реализации указывай номер соответствующего тикета GitHub в скобках. Пример — `feat(booking): запись на свободный слот (#12)`.
 - Сохраняй файл Хекслета `.github/workflows/hexlet-check.yml` без изменений.
+
+## Контракт API
+
+- Редактируй контракт в `contract/main.tsp`, настройки генератора OpenAPI — в `contract/tspconfig.yaml`. После изменения запусти `mise run generate`. Добавь в Git исходники и полученный `contract/openapi.yaml` вместе.
+- Не правь вручную `contract/openapi.yaml`, модели и интерфейсы Java в `backend/target/generated-sources/openapi/`, исходники SDK в `frontend/.generated/source/` и собранный SDK в `frontend/.generated/sdk/`. Java-код и SDK не коммить. Для обращения к API из React используй методы SDK.
+- `mise run generate:openapi` обновляет только OpenAPI. `mise run generate:server` и `mise run generate:sdk` читают готовый OpenAPI. Версия OpenAPI Generator для обоих указана в `backend/pom.xml`. `mise run check` проверяет соответствие TypeSpec и OpenAPI без перезаписи файла.
 
 ## Agent skills
 

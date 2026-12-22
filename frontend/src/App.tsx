@@ -1,26 +1,20 @@
+import GuestCalendar from './GuestCalendar'
+import OwnerPage from './OwnerPage.tsx'
+import MeetingTypeCatalog from './MeetingTypeCatalog.tsx'
 import './App.css'
 
 export default function App() {
+  const booking = window.location.pathname.match(/^\/book\/([^/]+)$/)
   return (
     <>
       <header>
         <img src="/favicon.svg" width="40" height="40" alt="" />
         Календарь звонков
       </header>
-      {window.location.pathname === '/book' ? <MeetingTypeCatalog /> : <HomePage />}
+      {booking ? <GuestCalendar id={booking[1]} />
+        : window.location.pathname === '/admin' ? <OwnerPage />
+        : window.location.pathname === '/book' ? <MeetingTypeCatalog /> : <HomePage />}
     </>
-  )
-}
-
-function MeetingTypeCatalog() {
-  return (
-    <main className="catalog">
-      <title>Каталог типов встреч — Календарь звонков</title>
-      <img src="/favicon.svg" width="64" height="64" alt="" />
-      <h1>Каталог типов встреч</h1>
-      <p>Скоро здесь можно будет выбрать встречу</p>
-      <a className="action" href="/">На главную</a>
-    </main>
   )
 }
 
