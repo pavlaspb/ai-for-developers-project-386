@@ -15,7 +15,6 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.AriaRole;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -32,12 +31,6 @@ class ContainerAcceptance {
 	private String site;
 	private RestTestClient client;
 
-	@BeforeEach
-	void start() throws Exception {
-		container = docker("run", "--rm", "-d", "-p", "127.0.0.1::8080", System.getProperty("calendar.image"));
-		waitForCalendar();
-	}
-
 	@AfterEach
 	void stop() throws Exception {
 		if (container != null) {
@@ -45,8 +38,8 @@ class ContainerAcceptance {
 		}
 	}
 
-	private void waitForCalendar() throws Exception {
-		site = "http://" + docker("port", container, "8080/tcp");
+	private void waitForCalendar(String port) throws Exception {
+		site = "http://" + docker("port", container, port + "/tcp");
 		client = RestTestClient.bindToServer().baseUrl(site).build();
 		await().atMost(Duration.ofSeconds(60)).ignoreExceptions().untilAsserted(() ->
 				client.get().uri("/actuator/health").exchange().expectStatus().isOk()
@@ -66,7 +59,10 @@ class ContainerAcceptance {
 	}
 
 	@Test
-	void twoGuestsResolveAnOverlap() {
+	void twoGuestsResolveAnOverlapOnConfiguredPort() throws Exception {
+		container = docker("run", "--rm", "-d", "-e", "PORT=10000", "-p", "127.0.0.1::10000",
+				System.getProperty("calendar.image"));
+		waitForCalendar("10000");
 		try (var playwright = Playwright.create(); var browser = playwright.chromium().launch()) {
 			var a = guest(browser);
 			var b = guest(browser);
@@ -95,6 +91,8 @@ class ContainerAcceptance {
 
 	@Test
 	void replayOnlyRestoresTheOriginalConfirmationUntilRestart() throws Exception {
+		container = docker("run", "--rm", "-d", "-p", "127.0.0.1::8080", System.getProperty("calendar.image"));
+		waitForCalendar("8080");
 		try (var playwright = Playwright.create(); var browser = playwright.chromium().launch()) {
 			var owner = openEmptyCalendar(browser);
 			var type = createType(owner, "Знакомство", 30);
@@ -119,7 +117,7 @@ class ContainerAcceptance {
 			assertThat(owner.getByText("Обсудим проект")).isVisible();
 
 			docker("restart", container);
-			waitForCalendar();
+			waitForCalendar("8080");
 			openEmptyCalendar(browser);
 			client.get().uri("/api/meeting-types/" + type).exchange().expectStatus().isNotFound();
 			guest.navigate(site + "/book/" + type);
