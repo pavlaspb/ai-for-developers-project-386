@@ -35,7 +35,7 @@ export default function GuestCalendar({ id }: { id: string }) {
   const booking = useBooking()
   const [calendar, setCalendar] = useState<Calendar>()
   const [day, setDay] = useState<number>()
-  const [selected, setSelected] = useState<Slot>()
+  const [form, setForm] = useState<{ slot?: Slot, reason?: string }>()
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
   const [revision, setRevision] = useState(0)
@@ -68,8 +68,6 @@ export default function GuestCalendar({ id }: { id: string }) {
       const initial = first ?? result.slots[0]
       setDay(current => current !== undefined && days.get(current)?.length
         ? current : initial && localDay(initial.start))
-      setSelected(current => result.slots.find(slot =>
-        slot.status === 'AVAILABLE' && current?.start.getTime() === slot.start.getTime()))
     }, (error: unknown) => {
       if (signal.aborted) return
       const missing = error instanceof ResponseError && [400, 404].includes(error.response.status)
@@ -93,7 +91,7 @@ export default function GuestCalendar({ id }: { id: string }) {
     )
   }
 
-  if (!calendar || status === 'error' || status === 'missing') {
+  if (!calendar || status === 'missing') {
     return (
       <main className="catalog">
         <title>Выбор времени — Календарь звонков</title>
@@ -110,6 +108,36 @@ export default function GuestCalendar({ id }: { id: string }) {
     )
   }
   const { type, days } = calendar
+  const canChoose = !booking.pending && status === 'ready'
+  const current = day === undefined ? undefined : days.get(day)?.find(slot =>
+    slot.start.getTime() === form?.slot?.start.getTime())
+  const selected = current?.status === 'AVAILABLE' ? current : undefined
+
+  function slotError() {
+    if (booking.retrying) return
+    if (form?.reason || !form?.slot) return form?.reason
+    if (!current) return 'Время начала звонка уже наступило.'
+    if (current.status === 'BUSY') return 'Это время уже заняли, выберите другое'
+    if (current.status === 'TOO_SOON') return 'Записаться можно минимум за час до начала'
+  }
+
+  function chooseDay(date: number) {
+    if (date === day) return
+    setDay(date)
+    if (form) setForm({})
+    booking.resetAttempt()
+  }
+
+  function chooseSlot(slot: Slot) {
+    if (slot === selected) return
+    setForm({ slot })
+    booking.resetAttempt()
+  }
+
+  function rejectSlot(reason: string) {
+    setForm({ reason })
+    refresh()
+  }
 
   return (
     <main className="guest-calendar">
@@ -124,13 +152,14 @@ export default function GuestCalendar({ id }: { id: string }) {
           <div className="guest-toolbar">
             <h2>Выберите дату</h2>
             <button onClick={refresh} disabled={booking.pending || status === 'loading'}>
-              {status === 'loading' ? 'Обновляем…' : 'Обновить'}
+              {status === 'loading' ? 'Обновляем…' : status === 'error' ? 'Повторить' : 'Обновить'}
             </button>
           </div>
+          {status === 'error' && <p role="alert">Не удалось загрузить календарь</p>}
           <div className="guest-days">
             {Array.from(days, ([date, slots]) => (
               <button key={date} aria-label={fullDate.format(date)} aria-pressed={date === day}
-                disabled={booking.pending || !slots.length} onClick={() => { setDay(date); setSelected(undefined) }}>
+                disabled={!canChoose || !slots.length} onClick={() => chooseDay(date)}>
                 {weekday.format(date)}
                 <strong>{new Date(date).getDate()}</strong>
                 {month.format(date)}
@@ -151,7 +180,7 @@ export default function GuestCalendar({ id }: { id: string }) {
             <div className="guest-slots">
               {days.get(day)?.map(slot => (
                 <button key={slot.start.getTime()} aria-pressed={selected === slot}
-                  disabled={booking.pending || slot.status !== 'AVAILABLE'} onClick={() => setSelected(slot)}>
+                  disabled={!canChoose || slot.status !== 'AVAILABLE'} onClick={() => chooseSlot(slot)}>
                   {time.format(slot.start)}–{time.format(slot.end)}
                   {slot.status === 'TOO_SOON' && <small>Меньше часа</small>}
                   {slot.status === 'BUSY' && <small>Занято</small>}
@@ -161,7 +190,10 @@ export default function GuestCalendar({ id }: { id: string }) {
           </section>
         )}
       </div>
-      {selected && <BookingForm type={type} slot={selected} booking={booking} />}
+      {form && (
+        <BookingForm type={type} slot={booking.retrying ? form.slot : selected} booking={booking}
+          calendarReady={status === 'ready'} reason={slotError()} onInvalidSlot={rejectSlot} />
+      )}
     </main>
   )
 }
