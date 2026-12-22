@@ -99,3 +99,12 @@ args="install --only-shell chromium"
 if [ "${GITHUB_ACTIONS:-}" = true ]; then args="$args --with-deps"; fi
 backend/mvnw -f backend -B -ntp org.codehaus.mojo:exec-maven-plugin:3.6.3:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test -Dexec.args="$args"
 """
+
+[tasks."check:docker"]
+description = "Собрать Docker-образ и проверить запись в Chromium, повторы и сброс при перезапуске"
+depends = ["install:chromium"]
+run = """
+set -eu
+image=$(docker build --quiet .)
+backend/mvnw -f backend -B -ntp test-compile failsafe:integration-test failsafe:verify -Dit.test=ContainerAcceptance -Dcalendar.image="$image"
+"""
