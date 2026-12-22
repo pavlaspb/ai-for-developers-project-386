@@ -21,6 +21,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
+import static io.github.pavlaspb.calendar.CatalogFixtures.INTRO;
+import static io.github.pavlaspb.calendar.CatalogFixtures.REVIEW;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,8 +30,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureRestTestClient
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class BookingApiTest {
-	private static final String REVIEW = "17d7eb37-b142-475b-a925-3d59c9a9ebdc";
-	private static final String INTRO = "07a53ea6-17ce-4d19-8fd0-941ff195a9b2";
 	private static final String AT_TEN = "2027-03-05T10:00:00+01:00";
 
 	@Autowired RestTestClient client;

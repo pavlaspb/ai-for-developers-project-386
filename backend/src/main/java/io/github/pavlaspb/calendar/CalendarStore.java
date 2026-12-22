@@ -49,7 +49,7 @@ class CalendarStore {
 		this.clock = clock;
 	}
 
-	private Instant now() {
+	private Instant purgeExpiredAndGetNow() {
 		var now = clock.instant();
 		bookings.values().removeIf(booking -> !booking.confirmation().end().toInstant().isAfter(now));
 		return now;
@@ -60,17 +60,17 @@ class CalendarStore {
 	}
 
 	synchronized Optional<BookingWindow> slots(UUID id) {
-		var now = now();
+		var now = purgeExpiredAndGetNow();
 		return findType(id).map(type -> CalendarRules.window(now, type.durationMinutes().getValue().intValueExact(), intervals()));
 	}
 
 	synchronized void addMeetingType(MeetingType type) {
-		now();
+		purgeExpiredAndGetNow();
 		types.add(type);
 	}
 
 	synchronized Optional<MeetingType> meetingType(UUID id) {
-		now();
+		purgeExpiredAndGetNow();
 		return findType(id);
 	}
 
@@ -79,7 +79,7 @@ class CalendarStore {
 	}
 
 	synchronized List<MeetingType> meetingTypes() {
-		now();
+		purgeExpiredAndGetNow();
 		var titles = Collator.getInstance(Locale.forLanguageTag("ru"));
 		titles.setStrength(Collator.SECONDARY);
 		return types.stream()
@@ -89,20 +89,20 @@ class CalendarStore {
 	}
 
 	synchronized OwnerSchedule schedule() {
-		var serverNow = now().atZone(CalendarRules.OWNER_ZONE).toOffsetDateTime();
+		var serverNow = purgeExpiredAndGetNow().atZone(CalendarRules.OWNER_ZONE).toOffsetDateTime();
 		var upcoming = bookings.values().stream().map(Booking::summary)
 				.sorted(Comparator.comparing(UpcomingBooking::start)).toList();
 		return new OwnerSchedule(CalendarRules.OWNER_ZONE.getId(), serverNow, upcoming);
 	}
 
 	synchronized Optional<BookingDetails> booking(UUID id) {
-		now();
+		purgeExpiredAndGetNow();
 		return bookings.values().stream().filter(b -> b.confirmation().id().equals(id))
 				.findFirst().map(Booking::details);
 	}
 
 	synchronized BookingConfirmation book(UUID key, NewBooking input) {
-		var now = now();
+		var now = purgeExpiredAndGetNow();
 		var request = BookingInput.validated(input);
 		var existing = bookings.get(key);
 		if (existing != null) {
@@ -132,7 +132,7 @@ class CalendarStore {
 	}
 
 	synchronized MeetingType createMeetingType(String title, String description, MeetingType.DurationMinutesEnum duration) {
-		now();
+		purgeExpiredAndGetNow();
 		if (types.stream().anyMatch(type -> type.title().equalsIgnoreCase(title) && type.durationMinutes() == duration)) {
 			throw new DuplicateMeetingTypeException();
 		}

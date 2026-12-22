@@ -27,12 +27,12 @@ class MeetingTypesApiTest {
 		CatalogFixtures.populate(calendar);
 		assertCatalog(client, """
 				[
-				  {"id":"07a53ea6-17ce-4d19-8fd0-941ff195a9b2","title":"Знакомство",
+				  {"id":"%s","title":"Знакомство",
 				   "description":"Вводный звонок","durationMinutes":30},
-				  {"id":"17d7eb37-b142-475b-a925-3d59c9a9ebdc","title":"Разбор",
+				  {"id":"%s","title":"Разбор",
 				   "description":"Обсудим проект и наметим следующие шаги.","durationMinutes":60}
 				]
-				""");
+				""".formatted(CatalogFixtures.INTRO, CatalogFixtures.REVIEW));
 	}
 
 	@Test

@@ -7,9 +7,9 @@ import io.github.pavlaspb.calendar.model.NewBooking;
 
 final class BookingInput {
 	static NewBooking validated(NewBooking request) {
-		var name = trim(request.guestName());
-		var email = trim(request.guestEmail());
-		var comment = trim(request.comment());
+		var name = InputText.trim(request.guestName());
+		var email = InputText.trim(request.guestEmail());
+		var comment = InputText.trim(request.comment());
 		var fields = new HashMap<String, String>();
 		if (request.meetingTypeId() == null) {
 			fields.put("meetingTypeId", "Выберите тип встречи.");
@@ -31,9 +31,5 @@ final class BookingInput {
 		}
 		return new NewBooking(request.meetingTypeId(), request.start().withOffsetSameInstant(ZoneOffset.UTC),
 				name, email, comment.isEmpty() ? null : comment);
-	}
-
-	private static String trim(String value) {
-		return value == null ? "" : value.replaceAll("(?U)^\\s+|(?<!\\s)\\s+$", "");
 	}
 }

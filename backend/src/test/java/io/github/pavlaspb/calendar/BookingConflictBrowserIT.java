@@ -39,8 +39,8 @@ class BookingConflictBrowserIT {
 			a.clock().setFixedTime(clock.millis());
 			b.clock().setFixedTime(clock.millis());
 			var site = "http://127.0.0.1:" + port;
-			a.navigate(site + "/book/07a53ea6-17ce-4d19-8fd0-941ff195a9b2");
-			b.navigate(site + "/book/17d7eb37-b142-475b-a925-3d59c9a9ebdc");
+			a.navigate(site + "/book/" + CatalogFixtures.INTRO);
+			b.navigate(site + "/book/" + CatalogFixtures.REVIEW);
 			var owner = browser.newContext(options).newPage();
 			owner.clock().setFixedTime(clock.millis());
 			new BookingJourney(site, client, owner, LocalDate.of(2027, 3, 5)).resolveConflict(a, b);

@@ -23,8 +23,8 @@ record MeetingTypesController(CalendarStore calendar) implements MeetingTypesApi
 
 	@Override
 	public ResponseEntity<MeetingType> createMeetingType(NewMeetingType request) {
-		var title = trim(request.title());
-		var description = trim(request.description());
+		var title = InputText.trim(request.title());
+		var description = InputText.trim(request.description());
 		var fields = new HashMap<String, String>();
 		if (title.isEmpty() || title.codePointCount(0, title.length()) > 100) {
 			fields.put("title", "Введите название от 1 до 100 символов.");
@@ -41,10 +41,6 @@ record MeetingTypesController(CalendarStore calendar) implements MeetingTypesApi
 		var type = calendar.createMeetingType(title, description,
 				MeetingType.DurationMinutesEnum.fromValue(request.durationMinutes().getValue()));
 		return ResponseEntity.status(HttpStatus.CREATED).body(type);
-	}
-
-	private static String trim(String value) {
-		return value == null ? "" : value.replaceAll("(?U)^\\s+|(?<!\\s)\\s+$", "");
 	}
 
 	@ExceptionHandler(CalendarStore.DuplicateMeetingTypeException.class)

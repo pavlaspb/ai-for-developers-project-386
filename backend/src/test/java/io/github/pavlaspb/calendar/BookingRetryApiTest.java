@@ -72,9 +72,9 @@ class BookingRetryApiTest {
 	private EntityExchangeResult<byte[]> race(CyclicBarrier gate, String key, String guest) throws Exception {
 		var http = client.mutate().build();
 		var body = """
-				{"meetingTypeId":"07a53ea6-17ce-4d19-8fd0-941ff195a9b2","start":"2027-03-05T10:00:00+01:00",
+				{"meetingTypeId":"%s","start":"2027-03-05T10:00:00+01:00",
 				 "guestName":"%s","guestEmail":"guest@example.org"}
-				""".formatted(guest);
+				""".formatted(CatalogFixtures.INTRO, guest);
 		gate.await(5, SECONDS);
 		return http.post().uri("/api/bookings").contentType(MediaType.APPLICATION_JSON)
 				.header("Idempotency-Key", key).body(body).exchange().expectHeader().contentType(MediaType.APPLICATION_JSON)
